@@ -5,3 +5,4 @@ if not exist ".venv\Scripts\python.exe" (
   exit /b 1
 )
 ".venv\Scripts\python.exe" -m roomfan run
+if errorlevel 1 pause

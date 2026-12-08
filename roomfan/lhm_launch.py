@@ -8,6 +8,7 @@ the local web server on, so the user only runs roomfan.
 
 import io
 import json
+import os
 import sys
 import time
 import urllib.request
@@ -60,15 +61,56 @@ def ensure_monitor(
         stop()
         sleep(0.5)
     _enable_server(exe.with_name("LibreHardwareMonitor.config"), _port(url))
-    print("正在背景啟動溫度監控。若 Windows 詢問是否允許變更，按「是」。這是讀 CPU 溫度需要的權限。")
+    print("正在背景開啟溫度監控。")
     start(exe)
     for _ in range(attempts):
         if _answering(url):
             return exe
         sleep(0.5)
-    raise TempError(
-        "溫度監控沒有在時間內準備好。若剛剛按了「否」，請再執行一次並按「是」。"
-    )
+    raise TempError("溫度監控沒有在時間內準備好。請再執行一次。")
+
+
+def command_needs_admin(command: str, force: str | None = None) -> bool:
+    """Temperature reads need the driver. Switching the plug by hand does not."""
+    if command in {"check", "run"}:
+        return True
+    return command == "once" and not force
+
+
+def ensure_this_process_is_admin(
+    argv: list[str],
+    *,
+    is_admin=None,
+    relaunch=None,
+    platform_name: str | None = None,
+) -> bool:
+    """Continue in this process only when it can start the temperature driver.
+
+    A normal Windows program is not allowed to press the administrator prompt
+    on the user's behalf. This asks Windows once, for roomfan itself, and the
+    elevated roomfan then starts LibreHardwareMonitor with no second prompt.
+    Return False when a new elevated process was started and this one should exit.
+    """
+    platform_name = sys.platform if platform_name is None else platform_name
+    if not str(platform_name).startswith("win"):
+        return True
+    is_admin = _is_admin if is_admin is None else is_admin
+    if is_admin():
+        return True
+    relaunch = _relaunch_windows if relaunch is None else relaunch
+    relaunch(argv)
+    return False
+
+
+def _relaunch_windows(argv: list[str]) -> None:
+    import ctypes
+    import subprocess
+
+    params = subprocess.list2cmdline(["-m", "roomfan", *argv])
+    print("程式現在要自己開啟溫度監控。Windows 會問一次是否允許，按「是」之後就不用再操作。")
+    result = ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, params, os.getcwd(), 1)
+    if result <= 32:
+        raise TempError("沒有允許的話，程式沒辦法讀 CPU 溫度。請再執行一次，並在詢問視窗按「是」。")
 
 
 def choose_asset(release: dict) -> str:

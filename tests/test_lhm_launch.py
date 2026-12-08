@@ -6,7 +6,13 @@ from xml.etree import ElementTree as ET
 import pytest
 
 from roomfan.errors import TempError
-from roomfan.lhm_launch import choose_asset, ensure_monitor, update_lhm_config
+from roomfan.lhm_launch import (
+    choose_asset,
+    command_needs_admin,
+    ensure_monitor,
+    ensure_this_process_is_admin,
+    update_lhm_config,
+)
 
 CPU_JSON = json.dumps(
     {
@@ -183,6 +189,48 @@ def test_downloads_once_and_starts_in_the_background(tmp_path):
         cpu_temp.urllib.request.urlopen = original
     assert calls["fetches"] == []
     assert calls["starts"] == 1
+
+
+def test_roomfan_relaunches_itself_and_then_opens_the_monitor():
+    assert command_needs_admin("run") is True
+    assert command_needs_admin("check") is True
+    assert command_needs_admin("once", None) is True
+    assert command_needs_admin("once", "on") is False
+    assert command_needs_admin("setup") is False
+
+    launched = {}
+
+    def relaunch(argv):
+        launched["argv"] = argv
+
+    assert (
+        ensure_this_process_is_admin(
+            ["run", "--config", "config.json"],
+            is_admin=lambda: False,
+            relaunch=relaunch,
+            platform_name="win32",
+        )
+        is False
+    )
+    assert launched["argv"] == ["run", "--config", "config.json"]
+    assert (
+        ensure_this_process_is_admin(
+            ["run"],
+            is_admin=lambda: True,
+            relaunch=lambda argv: (_ for _ in ()).throw(AssertionError(argv)),
+            platform_name="win32",
+        )
+        is True
+    )
+    assert (
+        ensure_this_process_is_admin(
+            ["run"],
+            is_admin=lambda: False,
+            relaunch=lambda argv: (_ for _ in ()).throw(AssertionError(argv)),
+            platform_name="linux",
+        )
+        is True
+    )
 
 
 def test_linux_does_not_pretend_it_can_read_the_cpu(tmp_path):

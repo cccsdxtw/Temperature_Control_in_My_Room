@@ -20,7 +20,7 @@ from roomfan.loop import (
     rule_from_settings,
     write_status,
 )
-from roomfan.lhm_launch import ensure_monitor
+from roomfan.lhm_launch import command_needs_admin, ensure_monitor, ensure_this_process_is_admin
 from roomfan.setup_cmd import run_setup
 
 
@@ -52,6 +52,10 @@ def main(argv=None) -> int:
             return _pause(args.config, True)
         if args.command == "resume":
             return _pause(args.config, False)
+        if command_needs_admin(args.command, args.force):
+            forwarded = list(argv) if argv is not None else sys.argv[1:]
+            if not ensure_this_process_is_admin(forwarded or [args.command]):
+                return 0
         settings = load_config(args.config)
         if args.command == "check":
             return _check(settings, args.config)

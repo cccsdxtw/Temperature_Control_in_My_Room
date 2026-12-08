@@ -10,7 +10,7 @@
 - Python 3.11 以上（安裝時勾選 Add python.exe to PATH）
 - 電腦和「桌旁排風扇」那顆插座在同一個網路。訪客 Wi-Fi 通常會把裝置隔離開，不能用。
 
-Windows 沒有內建的 CPU 溫度。讀溫度用的是 GitHub 上的 [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)。你不用另外去開它。第一次執行 `check` 或 `run` 時，這個程式會自己下載並在背景啟動，畫面縮在右下角。Windows 會問一次是否允許變更，按「是」才能讀到溫度。
+Windows 沒有內建的 CPU 溫度。讀溫度用的是 GitHub 上的 [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)。你不用自己去開它。第一次執行 `check` 或 `run` 時，roomfan 會請 Windows 允許它以系統管理員身分執行，你只要在那個詢問按「是」。按了之後，roomfan 自己下載並在背景開啟溫度監控，不會再問第二次。
 
 ## 1. 安裝並選出「桌旁排風扇」
 
