@@ -20,6 +20,7 @@ from roomfan.loop import (
     rule_from_settings,
     write_status,
 )
+from roomfan.lhm_launch import ensure_monitor
 from roomfan.setup_cmd import run_setup
 
 
@@ -53,9 +54,9 @@ def main(argv=None) -> int:
             return _pause(args.config, False)
         settings = load_config(args.config)
         if args.command == "check":
-            return _check(settings)
+            return _check(settings, args.config)
         if args.command == "once":
-            return _once(settings, args.force)
+            return _once(settings, args.config, args.force)
         return _run(settings, args.config)
     except RoomFanError as exc:
         print(exc, file=sys.stderr)
@@ -79,7 +80,8 @@ def _setup(args) -> None:
     )
 
 
-def _check(settings) -> int:
+def _check(settings, config_path) -> int:
+    _ensure_temperature(settings, config_path)
     reading = make_reader(settings).read()
     plug_on = build_plug(settings).get_on()
     print(f"{reading.label}  {reading.celsius:.1f}°C")
@@ -91,7 +93,7 @@ def _check(settings) -> int:
     return 0
 
 
-def _once(settings, force: str | None) -> int:
+def _once(settings, config_path, force: str | None) -> int:
     plug = build_plug(settings)
     if force:
         plug.set_on(force == "on")
@@ -101,6 +103,7 @@ def _once(settings, force: str | None) -> int:
             f"「{settings.plug.name}」現在讀到{'開' if state else '關'}。"
         )
         return 0
+    _ensure_temperature(settings, config_path)
     result = cycle(
         make_reader(settings),
         plug,
@@ -133,25 +136,27 @@ def _run(settings, config_path) -> int:
     pause_path = base / "PAUSE"
     status_path = base / "status.json"
     acquire_lock(lock)
-    reader = make_reader(settings)
-    plug = build_plug(settings)
-    memory = Memory()
-    rule = rule_from_settings(settings)
     log = logging.getLogger("roomfan")
-    log.info(
-        "開始監控。高於 %s°C 持續 %s 秒打開「%s」，低於 %s°C 持續 %s 秒關掉。",
-        _num(settings.on_celsius),
-        _num(settings.on_hold_seconds),
-        settings.plug.name,
-        _num(settings.off_celsius),
-        _num(settings.off_hold_seconds),
-    )
-    announced_pause = False
-    last_error = ""
-    last_error_at = 0.0
-    last_heartbeat = time.monotonic()
-    first = True
     try:
+        _ensure_temperature(settings, config_path)
+        reader = make_reader(settings)
+        plug = build_plug(settings)
+        memory = Memory()
+        rule = rule_from_settings(settings)
+        log.info(
+            "開始監控。高於 %s°C 持續 %s 秒打開「%s」，低於 %s°C 持續 %s 秒關掉。",
+            _num(settings.on_celsius),
+            _num(settings.on_hold_seconds),
+            settings.plug.name,
+            _num(settings.off_celsius),
+            _num(settings.off_hold_seconds),
+        )
+        announced_pause = False
+        last_ensure = time.monotonic()
+        last_error = ""
+        last_error_at = 0.0
+        last_heartbeat = time.monotonic()
+        first = True
         while True:
             started = time.monotonic()
             paused = pause_path.exists()
@@ -179,6 +184,12 @@ def _run(settings, config_path) -> int:
                     _action_text(result.action),
                 )
                 first = False
+            if result.error and "CPU 溫度" in result.error and started - last_ensure >= 120:
+                try:
+                    _ensure_temperature(settings, config_path)
+                except RoomFanError as exc:
+                    log.warning("%s", exc)
+                last_ensure = started
             if result.error and (result.error != last_error or started - last_error_at >= 60):
                 log.warning(result.error)
                 last_error = result.error
@@ -200,6 +211,10 @@ def _run(settings, config_path) -> int:
         return 0
     finally:
         release_lock(lock)
+
+
+def _ensure_temperature(settings, config_path) -> None:
+    ensure_monitor(settings.lhm_url, Path(config_path).resolve().parent)
 
 
 def _print_result(settings, result) -> None:

@@ -20,6 +20,7 @@ if (-not (Test-Path $PythonW)) {
 $Action = New-ScheduledTaskAction -Execute $PythonW -Argument "-m roomfan run" -WorkingDirectory $Root
 $Trigger = New-ScheduledTaskTrigger -AtLogOn
 $Trigger.Delay = "PT45S"
+$Principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Highest
 $Settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
-Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Settings $Settings -Description "CPU 過熱時打開米家桌旁排風扇" -Force | Out-Null
-Write-Host "已設定登入約 45 秒後啟動。LibreHardwareMonitor 也要一併在登入時開啟。"
+Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Principal $Principal -Settings $Settings -Description "CPU 過熱時打開米家桌旁排風扇" -Force | Out-Null
+Write-Host "已設定登入約 45 秒後啟動。溫度監控會由這個程式在背景開啟。"

@@ -5,6 +5,7 @@ roomfan.log.*
 roomfan.lock
 PAUSE
 .venv/
+third_party/
 __pycache__/
 .pytest_cache/
 *.pyc

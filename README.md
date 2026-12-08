@@ -8,20 +8,11 @@
 
 - Windows 10 或 Windows 11
 - Python 3.11 以上（安裝時勾選 Add python.exe to PATH）
-- [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases)（讀 CPU 溫度）
 - 電腦和「桌旁排風扇」那顆插座在同一個網路。訪客 Wi-Fi 通常會把裝置隔離開，不能用。
 
-## 1. 讓電腦量到 CPU 溫度
+Windows 沒有內建的 CPU 溫度。讀溫度用的是 GitHub 上的 [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)。你不用另外去開它。第一次執行 `check` 或 `run` 時，這個程式會自己下載並在背景啟動，畫面縮在右下角。Windows 會問一次是否允許變更，按「是」才能讀到溫度。
 
-1. 下載 LibreHardwareMonitor，解壓縮。
-2. 對 `LibreHardwareMonitor.exe` 按右鍵，選「以系統管理員身分執行」。沒有系統管理員權限就讀不到 CPU 溫度。
-3. 選單 Options → Remote Web Server → Run。連接埠維持 8085。
-4. 用瀏覽器打開 <http://127.0.0.1:8085/data.json>，內容裡要看得到 `CPU Package` 或 `Core (Tctl/Tdie)`。
-5. 關掉視窗時讓它縮到右下角，不要結束程式。
-
-這個網頁只給自己的電腦用，不要把 8085 連到網際網路。
-
-## 2. 安裝並選出「桌旁排風扇」
+## 1. 安裝並選出「桌旁排風扇」
 
 在這個資料夾打開命令提示字元或 PowerShell：
 
@@ -47,7 +38,7 @@ py -3 -m venv .venv
 
 `--force` 只用來試插座，會立刻開或關，不管 CPU 溫度。第二次請把它關回去。
 
-## 3. 溫度規則
+## 2. 溫度規則
 
 預設是：
 
@@ -55,11 +46,11 @@ py -3 -m venv .venv
 - 降到 **70°C** 並持續 **180 秒** → 關掉
 - 一旦打開，至少轉 **180 秒**，避免溫度在門檻附近晃動時一直開關
 
-先在 LibreHardwareMonitor 看待機和打遊戲時的溫度，再改 `config.json` 裡的 `on_celsius` 和 `off_celsius`。打開的溫度必須高於關掉的溫度。程式正在跑的時候，改完要先停掉再重新執行 `run` 才會套用。
+先看背景監控裡待機和打遊戲時的溫度，再改 `config.json` 裡的 `on_celsius` 和 `off_celsius`。打開的溫度必須高於關掉的溫度。程式正在跑的時候，改完要先停掉再重新執行 `run` 才會套用。
 
 `cpu_sensor` 留空時，會依序使用 Core (Tdie)、Core (Tctl/Tdie)、CPU Package。若 `check` 說找不到感測器，把 data.json 裡那個 CPU 溫度的 `Text` 填進 `cpu_sensor`。
 
-## 4. 讓它一直跑
+## 3. 讓它一直跑
 
 先在視窗裡看它工作：
 
@@ -75,7 +66,7 @@ py -3 -m venv .venv
 powershell -ExecutionPolicy Bypass -File .\scripts\install_startup.ps1
 ```
 
-LibreHardwareMonitor 也要在登入時啟動，而且要有系統管理員權限，否則這個程式讀不到溫度。讀不到溫度時它不會去改插座。
+登入時啟動的工作會以系統管理員身分跑，這樣背景的溫度監控才讀得到 CPU。讀不到溫度時，它不會去改插座。
 
 紀錄在 `roomfan.log`，最近一次狀態在 `status.json`。
 

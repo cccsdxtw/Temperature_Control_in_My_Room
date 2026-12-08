@@ -113,10 +113,7 @@ class LhmReader:
             with urllib.request.urlopen(request, timeout=self.timeout) as response:
                 payload = response.read()
         except OSError as exc:
-            raise TempError(
-                "讀不到 LibreHardwareMonitor。請確認它有開著，而且 Options → Remote Web Server 已按 Run。"
-                f"（{exc}）"
-            ) from exc
+            raise TempError(f"讀不到 CPU 溫度：{exc}") from exc
         try:
             tree = json.loads(payload.decode("utf-8"))
         except (UnicodeError, json.JSONDecodeError) as exc:
