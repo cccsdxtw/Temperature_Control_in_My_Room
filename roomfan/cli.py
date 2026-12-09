@@ -11,6 +11,7 @@ from pathlib import Path
 
 from roomfan.config import build_plug, load_config
 from roomfan.decide import Memory
+from roomfan.thresholds import load_rule
 from roomfan.errors import RoomFanError, SetupError
 from roomfan.loop import (
     acquire_lock,
@@ -33,7 +34,7 @@ def main(argv=None) -> int:
         "command",
         nargs="?",
         default="run",
-        choices=("run", "setup", "check", "once", "pause", "resume"),
+        choices=("run", "setup", "check", "once", "pause", "resume", "settings"),
     )
     parser.add_argument("--config", default="config.json")
     parser.add_argument("--name", help="setup 時直接選這個裝置名稱，例如 桌旁排風扇")
@@ -52,6 +53,10 @@ def main(argv=None) -> int:
             return _pause(args.config, True)
         if args.command == "resume":
             return _pause(args.config, False)
+        if args.command == "settings":
+            from roomfan.settings_ui import open_settings
+
+            return open_settings(args.config)
         if command_needs_admin(args.command, args.force):
             forwarded = list(argv) if argv is not None else sys.argv[1:]
             if not ensure_this_process_is_admin(forwarded or [args.command]):
@@ -147,6 +152,7 @@ def _run(settings, config_path) -> int:
         plug = build_plug(settings)
         memory = Memory()
         rule = rule_from_settings(settings)
+        last_config_error = ""
         log.info(
             "開始監控。高於 %s°C 持續 %s 秒打開「%s」，低於 %s°C 持續 %s 秒關掉。",
             _num(settings.on_celsius),
@@ -163,6 +169,24 @@ def _run(settings, config_path) -> int:
         first = True
         while True:
             started = time.monotonic()
+            try:
+                fresh = load_rule(config_path)
+            except RoomFanError as exc:
+                text = str(exc)
+                if text != last_config_error:
+                    log.warning("%s", text)
+                    last_config_error = text
+            else:
+                last_config_error = ""
+                if fresh != rule:
+                    rule = fresh
+                    log.info(
+                        "已改成高於 %s°C 持續 %s 秒打開，低於 %s°C 持續 %s 秒關掉。",
+                        _num(rule.on_celsius),
+                        _num(rule.on_hold_seconds),
+                        _num(rule.off_celsius),
+                        _num(rule.off_hold_seconds),
+                    )
             paused = pause_path.exists()
             result = cycle(reader, plug, memory, rule, started, paused)
             try:

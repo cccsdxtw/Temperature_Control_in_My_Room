@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>排風扇溫度</title>
+  <script>
+    try {
+      const query = new URLSearchParams(location.search);
+      const saved = localStorage.getItem("roomfan_theme");
+      const theme = query.get("theme") || saved;
+      if (theme === "dark") document.documentElement.setAttribute("data-theme", "dark");
+    } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="header-top">
+        <h1>排風扇溫度</h1>
+        <button type="button" id="themeToggle" aria-pressed="false">黑夜模式</button>
+      </div>
+      <p id="intro">CPU 太熱時，打開排風扇。拉好溫度，按下面的「確定」就存起來。</p>
+    </header>
+
+    <section class="group" aria-label="溫度">
+      <label class="temp">
+        <span>CPU 到了這個溫度就準備開</span>
+        <strong id="onValue">80°C</strong>
+        <input id="onRange" type="range" min="40" max="100" value="80" />
+      </label>
+      <label class="temp">
+        <span>降到這個溫度就準備關</span>
+        <strong id="offValue">70°C</strong>
+        <input id="offRange" type="range" min="30" max="95" value="70" />
+      </label>
+      <div class="holds">
+        <label>要連續熱著
+          <select id="onHold"></select>
+          才打開
+        </label>
+        <label>要連續涼著
+          <select id="offHold"></select>
+          才關掉
+        </label>
+        <label>打開之後至少轉
+          <select id="minOn"></select>
+        </label>
+      </div>
+      <p class="summary" id="summary"></p>
+      <p class="error" id="error"></p>
+    </section>
+
+    <section class="credits is-collapsed" id="credits" aria-label="製作名單、感恩專區">
+      <div class="credits-head">
+        <div>
+          <h2>製作名單 / 感恩專區</h2>
+          <p>謝謝一起把這些程式做出來的人。</p>
+        </div>
+        <button type="button" class="credits-toggle" aria-expanded="false" aria-controls="creditsBody">展開</button>
+      </div>
+      <div class="credits-body" id="creditsBody">
+        <ul class="credit-list">
+          <li class="credit-card">
+            <img src="https://avatars.githubusercontent.com/u/29847865?v=4" alt="拉基蛋" width="48" height="48" />
+            <div class="meta">
+              <p class="name">拉基蛋 <span class="role">作者本人</span></p>
+              <p class="desc">說人話的工程師<br />卡在桶子裡的蛋</p>
+              <div class="links">
+                <a href="https://www.twitch.tv/garbage_egg" target="_blank" rel="noopener">Twitch</a>
+              </div>
+            </div>
+          </li>
+          <li class="credit-card">
+            <img src="https://cursor.com/apple-touch-icon.png" alt="Cursor" width="48" height="48" />
+            <div class="meta">
+              <p class="name">Cursor <span class="role">協作者</span></p>
+              <p class="desc">好用的 AI 工具</p>
+              <div class="links">
+                <a href="https://cursor.com" target="_blank" rel="noopener">官網</a>
+              </div>
+            </div>
+          </li>
+        </ul>
+        <div class="sponsor">
+          <h3>贊助</h3>
+          <p>喜歡這套工具的話，歡迎請作者喝杯咖啡。</p>
+          <a class="kofi-btn" href="https://ko-fi.com/cccsdxtw" target="_blank" rel="noopener">Ko-fi · 贊助</a>
+        </div>
+        <div class="bug-report">
+          <h3>BUG 回報</h3>
+          <p>用起來怪怪的、壞掉、或有想法，歡迎從下面管道找我們。</p>
+          <ul class="bug-report-list">
+            <li><span class="tag">Lit.Link</span><a href="https://lit.link/en/lajidan" target="_blank" rel="noopener">lajidan</a></li>
+            <li><span class="tag">FB 粉絲團</span><a href="https://www.facebook.com/garbageegg/" target="_blank" rel="noopener">拉基蛋的拉基桶</a></li>
+            <li><span class="tag">GitHub</span><a href="https://github.com/cccsdxtw" target="_blank" rel="noopener">董浩</a></li>
+            <li><span class="tag">Discord</span><a href="https://discord.com/invite/pegSKKWh8w" target="_blank" rel="noopener">拉基蛋的拉基桶</a></li>
+            <li><span class="tag">Email</span><a href="mailto:hi0729@hotmail.com">hi0729@hotmail.com</a></li>
+            <li><span class="tag">Email</span><a href="mailto:cccsdxtw@gmail.com">cccsdxtw@gmail.com</a></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="credits is-collapsed" id="historyVersions" aria-label="歷史版本">
+      <div class="credits-head">
+        <div>
+          <h2>歷史版本</h2>
+          <p>點目前這一版會留在這裡。點舊版會打開那一版的發行頁，可以看說明和下載。</p>
+        </div>
+        <button type="button" class="credits-toggle" aria-expanded="false" aria-controls="historyVersionsBody">展開</button>
+      </div>
+      <div class="credits-body" id="historyVersionsBody">
+        <div class="history-menu">
+          <ul id="historyVersionList"></ul>
+        </div>
+        <p class="history-status" id="historyStatus"></p>
+      </div>
+    </section>
+  </div>
+
+  <div class="apply-dock" role="region" aria-label="確定與版本更新">
+    <div class="apply-dock-inner">
+      <div class="apply-dock-left">
+        <div class="version-controls" role="group" aria-label="版本更新">
+          <label>
+            <input type="checkbox" id="autoUpdateCheck" checked />
+            自動更新
+          </label>
+          <button type="button" id="checkUpdateBtn">檢查更新</button>
+        </div>
+        <p class="apply-status" id="versionStatus">本機</p>
+      </div>
+      <button type="button" id="applyBtn">確定</button>
+    </div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
