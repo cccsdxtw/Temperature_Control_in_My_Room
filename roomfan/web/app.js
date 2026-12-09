@@ -111,8 +111,42 @@ function fillSelect(select, holds, selected) {
 }
 
 const hoursEnabled = document.querySelector("#hoursEnabled");
-const activeFrom = document.querySelector("#activeFrom");
-const activeUntil = document.querySelector("#activeUntil");
+const schedule = document.querySelector("#schedule");
+const windowRows = document.querySelector("#windowRows");
+const dayButtons = [...document.querySelectorAll("#weekdays button")];
+
+function selectedDays() {
+  return dayButtons.filter((button) => button.getAttribute("aria-pressed") === "true").map((button) => Number(button.dataset.day));
+}
+
+function setDays(days) {
+  const chosenDays = new Set(days.map(Number));
+  for (const button of dayButtons) {
+    button.setAttribute("aria-pressed", chosenDays.has(Number(button.dataset.day)) ? "true" : "false");
+  }
+}
+
+function addWindowRow(start, end) {
+  const row = document.createElement("div");
+  row.className = "window-row";
+  row.innerHTML = `<input type="time" class="from" value="${start || ""}" /> 到 <input type="time" class="until" value="${end || ""}" /> <button type="button" class="remove">刪除</button>`;
+  row.querySelector(".remove").addEventListener("click", () => {
+    row.remove();
+    refresh();
+  });
+  for (const input of row.querySelectorAll("input")) {
+    input.addEventListener("input", refresh);
+    input.addEventListener("change", refresh);
+  }
+  windowRows.append(row);
+}
+
+function windowValues() {
+  return [...windowRows.querySelectorAll(".window-row")].map((row) => [
+    row.querySelector(".from").value,
+    row.querySelector(".until").value,
+  ]).filter(([start, end]) => start || end);
+}
 
 function chosen() {
   const limited = hoursEnabled.checked;
@@ -122,8 +156,8 @@ function chosen() {
     on_hold_seconds: Number(onHold.value),
     off_hold_seconds: Number(offHold.value),
     min_on_seconds: Number(minOn.value),
-    active_from: limited ? activeFrom.value : "",
-    active_until: limited ? activeUntil.value : "",
+    windows: limited ? windowValues() : [],
+    weekdays: limited ? selectedDays() : [],
   };
 }
 
@@ -131,13 +165,25 @@ function messageFor(values) {
   if (values.on_celsius <= values.off_celsius) {
     return "打開的溫度要高於關掉的溫度，中間留一點空隙，風扇才不會一直開關。";
   }
-  if ((values.active_from && !values.active_until) || (!values.active_from && values.active_until)) {
-    return "開始和結束時間要一起填。";
+  if (hoursEnabled.checked && values.weekdays.length === 0 && values.windows.length === 0) {
+    return "至少要選一個星期，或加一段時間。";
   }
-  if (values.active_from && values.active_from === values.active_until) {
-    return "結束時間要和開始時間不同。";
+  if (hoursEnabled.checked && values.weekdays.length === 0) {
+    return "至少要選一個星期。1 是星期一。";
+  }
+  for (const [start, end] of values.windows) {
+    if (!start || !end) return "開始和結束時間要一起填。";
+    if (start === end) return "結束時間要和開始時間不同。";
   }
   return "";
+}
+
+function dayPhrase(days) {
+  const sorted = [...days].sort((a, b) => a - b);
+  if (sorted.length === 7) return "每天";
+  if (sorted.join("") === "12345") return "平日";
+  const names = "一二三四五六日";
+  return `週${sorted.map((day) => names[day - 1]).join("、")}`;
 }
 
 function summaryText(values) {
@@ -146,8 +192,12 @@ function summaryText(values) {
     `降到 ${values.off_celsius}°C，並連續 ${duration(values.off_hold_seconds)}，就關掉。`,
     `一旦打開，至少轉 ${duration(values.min_on_seconds)}。`,
   ];
-  if (values.active_from && values.active_until) {
-    lines.push(`只在 ${values.active_from} 到 ${values.active_until} 會打開，時間一到就關掉。`);
+  if (values.weekdays.length || values.windows.length) {
+    const spans = values.windows.map(([start, end]) => `${start} 到 ${end}`).join("、");
+    const day = values.weekdays.length ? dayPhrase(values.weekdays) : "每天";
+    lines.push(spans
+      ? `只在${day}的 ${spans} 會打開，時間一到就關掉。`
+      : `只在${day}會打開，其他日子會關掉。`);
   }
   return lines.join("\n");
 }
@@ -161,15 +211,34 @@ function refresh() {
   const problem = messageFor(values);
   error.textContent = problem;
   summary.textContent = problem ? "" : summaryText(values);
-  activeFrom.disabled = !hoursEnabled.checked;
-  activeUntil.disabled = !hoursEnabled.checked;
+  schedule.hidden = !hoursEnabled.checked;
   applyBtn.disabled = Boolean(problem);
 }
 
-for (const input of [onRange, offRange, onHold, offHold, minOn, hoursEnabled, activeFrom, activeUntil]) {
+for (const input of [onRange, offRange, onHold, offHold, minOn, hoursEnabled]) {
   input.addEventListener("input", refresh);
   input.addEventListener("change", refresh);
 }
+for (const button of dayButtons) {
+  button.addEventListener("click", () => {
+    const pressed = button.getAttribute("aria-pressed") === "true";
+    button.setAttribute("aria-pressed", pressed ? "false" : "true");
+    refresh();
+  });
+}
+document.querySelector("#weekdaysOnly").addEventListener("click", () => {
+  setDays([1, 2, 3, 4, 5]);
+  refresh();
+});
+document.querySelector("#everyDay").addEventListener("click", () => {
+  setDays([1, 2, 3, 4, 5, 6, 7]);
+  refresh();
+});
+document.querySelector("#addWindow").addEventListener("click", () => {
+  const count = windowRows.querySelectorAll(".window-row").length;
+  addWindowRow(count === 0 ? "08:00" : "18:00", count === 0 ? "09:00" : "19:00");
+  refresh();
+});
 
 function releaseNote(release) {
   const tag = String(release.tag_name || "");
@@ -322,9 +391,15 @@ async function loadSettings() {
   fillSelect(onHold, holds, data.on_hold_seconds);
   fillSelect(offHold, holds, data.off_hold_seconds);
   fillSelect(minOn, holds, data.min_on_seconds);
-  hoursEnabled.checked = Boolean(data.active_from && data.active_until);
-  if (data.active_from) activeFrom.value = data.active_from;
-  if (data.active_until) activeUntil.value = data.active_until;
+  const savedWindows = Array.isArray(data.windows) ? data.windows : [];
+  const legacy = data.active_from && data.active_until ? [[data.active_from, data.active_until]] : [];
+  const windows = savedWindows.length ? savedWindows : legacy;
+  hoursEnabled.checked = windows.length > 0 || (data.weekdays || []).length > 0;
+  setDays((data.weekdays || []).length ? data.weekdays : [1, 2, 3, 4, 5, 6, 7]);
+  windowRows.replaceChildren();
+  for (const pair of windows.length ? windows : [["10:00", "18:00"]]) {
+    addWindowRow(pair[0], pair[1]);
+  }
   refresh();
   renderVersionStatus(`本機 ${appVersion}`);
 }

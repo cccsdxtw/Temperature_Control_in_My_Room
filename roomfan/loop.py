@@ -31,8 +31,12 @@ def rule_from_settings(settings) -> Rule:
 
 
 def local_minute(moment: datetime | None = None) -> int:
+    return local_clock(moment)[0]
+
+
+def local_clock(moment: datetime | None = None) -> tuple[int, int]:
     moment = datetime.now().astimezone() if moment is None else moment
-    return moment.hour * 60 + moment.minute
+    return moment.hour * 60 + moment.minute, moment.isoweekday()
 
 
 def cycle(
@@ -43,6 +47,7 @@ def cycle(
     now: float,
     paused: bool,
     minute: int | None = None,
+    weekday: int | None = None,
 ) -> CycleResult:
     errors = []
     temp = None
@@ -63,9 +68,13 @@ def cycle(
     if paused:
         return CycleResult(temp, sensor, plug_on, "paused", "；".join(errors))
 
-    if minute is None:
-        minute = local_minute()
-    action = decide(temp, plug_on, now, memory, rule, minute)
+    if minute is None or weekday is None:
+        clock_minute, clock_weekday = local_clock()
+        if minute is None:
+            minute = clock_minute
+        if weekday is None:
+            weekday = clock_weekday
+    action = decide(temp, plug_on, now, memory, rule, minute, weekday)
     if action in {"on", "off"}:
         try:
             plug.set_on(action == "on")

@@ -133,6 +133,8 @@ def run_setup(
                 "cpu_sensor": existing.get("cpu_sensor", ""),
                 "active_from": existing.get("active_from", ""),
                 "active_until": existing.get("active_until", ""),
+                "windows": existing.get("windows", []),
+                "weekdays": existing.get("weekdays", []),
                 "plug": {
                     "name": device.name,
                     "mode": connection.mode,

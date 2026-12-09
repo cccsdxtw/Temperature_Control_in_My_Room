@@ -51,13 +51,26 @@
       <div class="hours">
         <label>
           <input id="hoursEnabled" type="checkbox" />
-          只在這段時間打開
+          只在指定的時間打開
         </label>
-        <label>
-          <input id="activeFrom" type="time" value="10:00" disabled />
-          到
-          <input id="activeUntil" type="time" value="18:00" disabled />
-        </label>
+        <div id="schedule" class="schedule" hidden>
+          <div class="day-shortcuts">
+            <button type="button" id="weekdaysOnly">平日</button>
+            <button type="button" id="everyDay">每天</button>
+          </div>
+          <div class="weekdays" id="weekdays" aria-label="星期">
+            <button type="button" data-day="1" aria-pressed="true">一</button>
+            <button type="button" data-day="2" aria-pressed="true">二</button>
+            <button type="button" data-day="3" aria-pressed="true">三</button>
+            <button type="button" data-day="4" aria-pressed="true">四</button>
+            <button type="button" data-day="5" aria-pressed="true">五</button>
+            <button type="button" data-day="6" aria-pressed="true">六</button>
+            <button type="button" data-day="7" aria-pressed="true">日</button>
+          </div>
+          <p class="hint">1 是星期一。平日就是 12345。沒填時間的話，選中的星期整天都可以開。</p>
+          <div id="windowRows"></div>
+          <button type="button" id="addWindow">再加一段</button>
+        </div>
       </div>
       <p class="summary" id="summary"></p>
       <p class="error" id="error"></p>

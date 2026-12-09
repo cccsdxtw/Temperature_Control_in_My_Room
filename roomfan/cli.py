@@ -316,9 +316,11 @@ def _action_text(action: str) -> str:
 
 
 def _hours_log(rule) -> str:
-    if rule.active_from is None or rule.active_until is None:
-        return ""
-    return " " + hours_sentence(format_clock(rule.active_from), format_clock(rule.active_until))
+    windows = [(format_clock(start), format_clock(end)) for start, end in rule.windows]
+    if not windows and rule.active_from is not None and rule.active_until is not None:
+        windows = [(format_clock(rule.active_from), format_clock(rule.active_until))]
+    text = hours_sentence(windows, rule.weekdays)
+    return f" {text}" if text else ""
 
 
 def _num(value: float) -> str:

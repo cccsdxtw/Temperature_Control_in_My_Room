@@ -16,6 +16,7 @@ from roomfan.thresholds import (
     duration_choices,
     plug_name,
     read_thresholds,
+    sentence_windows,
     write_thresholds,
 )
 
@@ -46,6 +47,8 @@ def settings_document(path: str | Path) -> dict:
         "min_on_seconds": values.min_on_seconds,
         "active_from": values.active_from,
         "active_until": values.active_until,
+        "windows": [list(pair) for pair in sentence_windows(values)],
+        "weekdays": list(values.weekdays),
         "holds": [{"seconds": seconds, "label": label} for seconds, label in duration_choices()],
     }
 
@@ -59,8 +62,10 @@ def save_settings_document(path: str | Path, raw: dict) -> None:
             on_hold_seconds=float(raw["on_hold_seconds"]),
             off_hold_seconds=float(raw["off_hold_seconds"]),
             min_on_seconds=float(raw["min_on_seconds"]),
-            active_from=str(raw.get("active_from") or ""),
-            active_until=str(raw.get("active_until") or ""),
+            active_from="" if raw.get("windows") else str(raw.get("active_from") or ""),
+            active_until="" if raw.get("windows") else str(raw.get("active_until") or ""),
+            windows=tuple(tuple(pair) for pair in raw.get("windows") or ()),
+            weekdays=tuple(int(day) for day in raw.get("weekdays") or ()),
         ),
     )
 
