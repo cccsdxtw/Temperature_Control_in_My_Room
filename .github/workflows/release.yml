@@ -1,0 +1,29 @@
+name: 建立 GitHub Release
+
+on:
+  push:
+    paths:
+      - ".github/release-requests/*.json"
+      - ".github/scripts/publish-releases.py"
+      - ".github/workflows/release.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-github-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'cccsdxtw/Temperature_Control_in_My_Room'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Publish queued releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/publish-releases.py
