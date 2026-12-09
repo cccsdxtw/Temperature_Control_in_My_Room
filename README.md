@@ -7,28 +7,23 @@
 ## 你需要的
 
 - Windows 10 或 Windows 11
-- Python 3.11 以上（安裝時勾選 Add python.exe to PATH）
 - 電腦和「桌旁排風扇」那顆插座在同一個網路。訪客 Wi-Fi 通常會把裝置隔離開，不能用。
 
-Windows 沒有內建的 CPU 溫度。讀溫度用的是 GitHub 上的 [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)。你不用自己去開它。第一次執行 `check` 或 `run` 時，roomfan 會請 Windows 允許它以系統管理員身分執行，你只要在那個詢問按「是」。按了之後，roomfan 自己下載並在背景開啟溫度監控，不會再問第二次。
+還沒有 Python 也可以。點「開始」時，如果電腦裡沒有 Python 3.11 以上，它會用 Windows 自己的安裝程式裝起來。裝不起來時，會打開 Python 的下載頁，安裝時勾選 Add python.exe to PATH，裝完再點一次「開始」。
 
-## 1. 安裝並選出「桌旁排風扇」
+Windows 沒有內建的 CPU 溫度。讀溫度用的是 GitHub 上的 [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)。你不用自己去開它。第一次執行時，Windows 會問要不要允許這個程式，你只要按「是」。按了之後，程式自己下載並在背景開啟溫度監控，不會再問第二次。
 
-在這個資料夾打開命令提示字元或 PowerShell：
+## 1. 點兩下「開始」
 
-```bat
-py -3 -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements.txt
-.\.venv\Scripts\python -m roomfan setup
-```
+解壓後，點兩下「開始」。
 
-`setup` 會問小米帳號和密碼，列出帳號裡的裝置。台灣的米家使用 sg 伺服器。輸入「桌旁排風扇」的編號。
+第一次會問小米帳號和密碼，列出帳號裡的裝置。台灣的米家使用 sg 伺服器。輸入「桌旁排風扇」的編號。
 
 它會先試區域網路。成功的話，密碼不會寫進設定檔。區域網路失敗、但雲端讀得到時，程式會先問你，同意後才把帳號密碼寫進 `config.json`。
 
-若小米要求簡訊或驗證碼，這個登入方式過不了。請到米家打開該插座設定裡的「區域網路通訊」（有的版本叫 LAN 通信），確認電腦和插座在同一個 Wi-Fi，然後再執行一次 `setup`。
+若小米要求簡訊或驗證碼，這個登入方式過不了。請到米家打開該插座設定裡的「區域網路通訊」（有的版本叫 LAN 通信），確認電腦和插座在同一個 Wi-Fi，然後再點一次「重新設定」。
 
-接著確認溫度讀得到、插座也控得了：
+接著可以確認溫度讀得到、插座也控得了。這一段要開命令提示字元，平常不用做：
 
 ```bat
 .\.venv\Scripts\python -m roomfan check
@@ -52,36 +47,21 @@ py -3 -m venv .venv
 
 ## 3. 讓它一直跑
 
-先在視窗裡看它工作：
+點兩下「開始」之後，視窗會留著看溫度。停止時點一下視窗，再按 Ctrl+C。停止不會把風扇關掉，插座維持當下的狀態。
 
-```bat
-.\.venv\Scripts\python -m roomfan run
-```
-
-或直接雙擊 `run.bat`。停止時按 Ctrl+C。停止不會把風扇關掉，插座維持當下的狀態。
-
-確認沒問題後，用工作排程在登入時啟動：
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\install_startup.ps1
-```
+確認沒問題後，點兩下「開機時自動啟動」。之後每次登入 Windows，大約 45 秒就會自己看溫度。要取消就點「取消開機自動啟動」。
 
 登入時啟動的工作會以系統管理員身分跑，這樣背景的溫度監控才讀得到 CPU。讀不到溫度時，它不會去改插座。
 
 紀錄在 `roomfan.log`，最近一次狀態在 `status.json`。
 
-暫時不要讓它控制時：
+想自己用這顆風扇時，點兩下「暫停」。要恢復就點「恢復」。
 
-```bat
-.\.venv\Scripts\python -m roomfan pause
-.\.venv\Scripts\python -m roomfan resume
-```
-
-你在米家手動打開風扇之後，只要 CPU 低於關閉溫度並持續一段時間，程式還是會把它關掉。想自己用這顆風扇時，先 `pause`。
+你在米家手動打開風扇之後，只要 CPU 低於關閉溫度並持續一段時間，程式還是會把它關掉。想自己用這顆風扇時，先點「暫停」。
 
 ## 常見狀況
 
 - 米家的自動化清單裡不會出現 CPU 溫度。判斷在這台電腦上，米家只負責顯示和手動開關。
-- 插座忽然沒反應：路由器可能發了新的 IP。把插座的 IP 在路由器裡固定，或再執行一次 `setup`。雲端模式不看 IP。
+- 插座忽然沒反應：路由器可能發了新的 IP。把插座的 IP 在路由器裡固定，或點兩下「重新設定」。雲端模式不看 IP。
 - 風扇幾乎不關：門檻低於平常的 CPU 溫度。把 `on_celsius` 調高。
 - `config.json` 裡有插座 token。雲端模式還有小米密碼。不要把這個檔案寄給別人，它也不會被 git 追蹤。
