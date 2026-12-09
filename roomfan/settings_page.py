@@ -44,6 +44,8 @@ def settings_document(path: str | Path) -> dict:
         "on_hold_seconds": values.on_hold_seconds,
         "off_hold_seconds": values.off_hold_seconds,
         "min_on_seconds": values.min_on_seconds,
+        "active_from": values.active_from,
+        "active_until": values.active_until,
         "holds": [{"seconds": seconds, "label": label} for seconds, label in duration_choices()],
     }
 
@@ -57,6 +59,8 @@ def save_settings_document(path: str | Path, raw: dict) -> None:
             on_hold_seconds=float(raw["on_hold_seconds"]),
             off_hold_seconds=float(raw["off_hold_seconds"]),
             min_on_seconds=float(raw["min_on_seconds"]),
+            active_from=str(raw.get("active_from") or ""),
+            active_until=str(raw.get("active_until") or ""),
         ),
     )
 

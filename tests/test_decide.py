@@ -44,6 +44,28 @@ def test_minimum_on_time_blocks_an_early_shutdown():
     assert decide(60, True, 180, memory, RULE) == "off"
 
 
+def test_the_fan_stays_off_outside_the_allowed_hours():
+    rule = Rule(80, 70, 60, 30, 180, active_from=10 * 60, active_until=18 * 60)
+    memory = Memory()
+    assert decide(90, False, 0, memory, rule, minute=9 * 60) == "hold"
+    assert decide(90, False, 60, memory, rule, minute=9 * 60 + 30) == "hold"
+    assert decide(90, True, 120, memory, rule, minute=18 * 60) == "off"
+
+
+def test_the_fan_can_start_inside_the_allowed_hours():
+    rule = Rule(80, 70, 60, 30, 180, active_from=10 * 60, active_until=18 * 60)
+    memory = Memory()
+    assert decide(90, False, 0, memory, rule, minute=10 * 60) == "hold"
+    assert decide(90, False, 60, memory, rule, minute=10 * 60) == "on"
+
+
+def test_an_overnight_window_covers_late_and_early_hours():
+    rule = Rule(80, 70, 0, 0, 0, active_from=22 * 60, active_until=6 * 60)
+    assert decide(90, False, 0, Memory(), rule, minute=23 * 60) == "on"
+    assert decide(90, False, 0, Memory(), rule, minute=5 * 60) == "on"
+    assert decide(90, False, 0, Memory(), rule, minute=12 * 60) == "hold"
+
+
 def test_middle_band_holds_whichever_state_the_plug_is_in():
     assert decide(75, True, 0, Memory(), RULE) == "hold"
     assert decide(75, False, 0, Memory(), RULE) == "hold"

@@ -21,6 +21,8 @@ class Thresholds:
     on_hold_seconds: float
     off_hold_seconds: float
     min_on_seconds: float
+    active_from: str = ""
+    active_until: str = ""
 
 
 def default_thresholds() -> Thresholds:
@@ -41,7 +43,7 @@ def validation_message(values: Thresholds) -> str:
     for value in (values.on_hold_seconds, values.off_hold_seconds, values.min_on_seconds):
         if value < 0:
             return "秒數不能是負的。"
-    return ""
+    return clock_message(values.active_from, values.active_until)
 
 
 def read_thresholds(path: str | Path) -> Thresholds:
@@ -55,6 +57,8 @@ def read_thresholds(path: str | Path) -> Thresholds:
         on_hold_seconds=_optional_number(raw, "on_hold_seconds", DEFAULT_ON_HOLD),
         off_hold_seconds=_optional_number(raw, "off_hold_seconds", DEFAULT_OFF_HOLD),
         min_on_seconds=_optional_number(raw, "min_on_seconds", DEFAULT_MIN_ON),
+        active_from=_optional_clock(raw, "active_from"),
+        active_until=_optional_clock(raw, "active_until"),
     )
 
 
@@ -69,6 +73,8 @@ def write_thresholds(path: str | Path, values: Thresholds) -> None:
     raw["on_hold_seconds"] = _plain(values.on_hold_seconds)
     raw["off_hold_seconds"] = _plain(values.off_hold_seconds)
     raw["min_on_seconds"] = _plain(values.min_on_seconds)
+    raw["active_from"] = values.active_from
+    raw["active_until"] = values.active_until
     try:
         settings = settings_from_dict(raw)
     except ConfigError:
@@ -95,6 +101,8 @@ def rule_from_thresholds(values: Thresholds) -> Rule:
         on_hold_seconds=values.on_hold_seconds,
         off_hold_seconds=values.off_hold_seconds,
         min_on_seconds=values.min_on_seconds,
+        active_from=parse_clock(values.active_from),
+        active_until=parse_clock(values.active_until),
     )
 
 
@@ -107,11 +115,61 @@ def load_rule(path: str | Path) -> Rule:
 
 
 def describe(values: Thresholds) -> str:
-    return (
+    text = (
         f"CPU 到 {_num(values.on_celsius)}°C，並連續 {_duration(values.on_hold_seconds)}，就打開。\n"
         f"降到 {_num(values.off_celsius)}°C，並連續 {_duration(values.off_hold_seconds)}，就關掉。\n"
         f"一旦打開，至少轉 {_duration(values.min_on_seconds)}。"
     )
+    hours = hours_sentence(values.active_from, values.active_until)
+    if hours:
+        text += "\n" + hours
+    return text
+
+
+def hours_sentence(start: str, end: str) -> str:
+    if not start or not end:
+        return ""
+    return f"只在 {start} 到 {end} 會打開，時間一到就關掉。"
+
+
+def clock_message(start: str, end: str) -> str:
+    start = start.strip()
+    end = end.strip()
+    if not start and not end:
+        return ""
+    if not start or not end:
+        return "開始和結束時間要一起填。"
+    try:
+        start_minute = parse_clock(start)
+        end_minute = parse_clock(end)
+    except ValueError:
+        return "時間要寫成 10:00 這種格式。"
+    if start_minute == end_minute:
+        return "結束時間要和開始時間不同。"
+    return ""
+
+
+def parse_clock(value: str) -> int | None:
+    text = value.strip()
+    if not text:
+        return None
+    parts = text.split(":")
+    if len(parts) not in {2, 3}:
+        raise ValueError(value)
+    try:
+        hour = int(parts[0])
+        minute = int(parts[1])
+    except ValueError as exc:
+        raise ValueError(value) from exc
+    if hour == 24 and minute == 0:
+        hour = 0
+    if not 0 <= hour <= 23 or not 0 <= minute <= 59:
+        raise ValueError(value)
+    return hour * 60 + minute
+
+
+def format_clock(minute: int) -> str:
+    return f"{minute // 60:02d}:{minute % 60:02d}"
 
 
 def duration_choices() -> list[tuple[float, str]]:
@@ -149,6 +207,19 @@ def _plain(value: float) -> float | int:
     if value == int(value):
         return int(value)
     return value
+
+
+def _optional_clock(raw: dict, key: str) -> str:
+    if key not in raw or raw[key] in (None, ""):
+        return ""
+    text = str(raw[key]).strip()
+    try:
+        minute = parse_clock(text)
+    except ValueError as exc:
+        raise ConfigError("時間要寫成 10:00 這種格式。") from exc
+    if minute is None:
+        return ""
+    return format_clock(minute)
 
 
 def _optional_number(raw: dict, key: str, default: float) -> float:

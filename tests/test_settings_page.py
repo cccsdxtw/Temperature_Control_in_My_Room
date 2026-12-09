@@ -44,6 +44,8 @@ def test_the_page_saves_temperatures_and_hides_the_token(tmp_path):
                 "on_hold_seconds": 60,
                 "off_hold_seconds": 180,
                 "min_on_seconds": 180,
+                "active_from": "10:00",
+                "active_until": "18:00",
             }
         ).encode("utf-8")
         saved = json.loads(
@@ -53,6 +55,9 @@ def test_the_page_saves_temperatures_and_hides_the_token(tmp_path):
         loaded = load_config(path)
         assert loaded.on_celsius == 86
         assert loaded.off_celsius == 74
+        assert loaded.active_from == "10:00"
+        assert loaded.active_until == "18:00"
+        assert "只在這段時間打開" in page
         assert loaded.plug.token == TOKEN
         releases = json.loads(urlopen(base + "/api/releases").read().decode("utf-8"))
         assert releases[0]["tag_name"] == "v0.1.1"

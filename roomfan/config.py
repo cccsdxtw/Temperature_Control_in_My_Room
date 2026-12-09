@@ -33,6 +33,8 @@ class Settings:
     plug: PlugConfig
     cloud_username: str
     cloud_password: str
+    active_from: str = ""
+    active_until: str = ""
 
 
 def token_usable(token: str) -> bool:
@@ -89,6 +91,8 @@ def settings_from_dict(raw: dict) -> Settings:
         plug=plug,
         cloud_username=str(cloud_raw.get("username") or "").strip(),
         cloud_password=str(cloud_raw.get("password") or ""),
+        active_from=str(raw.get("active_from") or "").strip(),
+        active_until=str(raw.get("active_until") or "").strip(),
     )
     _validate(settings)
     return settings
@@ -120,6 +124,8 @@ def settings_to_dict(settings: Settings) -> dict:
             "username": settings.cloud_username,
             "password": settings.cloud_password,
         },
+        "active_from": settings.active_from,
+        "active_until": settings.active_until,
     }
 
 
@@ -188,6 +194,11 @@ def _validate(settings: Settings) -> None:
     ):
         if value < 0:
             raise ConfigError(f"{name} 不能是負數")
+    from roomfan.thresholds import clock_message
+
+    message = clock_message(settings.active_from, settings.active_until)
+    if message:
+        raise ConfigError(message)
 
     plug = settings.plug
     if plug.mode == "lan":

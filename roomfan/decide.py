@@ -15,6 +15,8 @@ class Rule:
     on_hold_seconds: float
     off_hold_seconds: float
     min_on_seconds: float
+    active_from: int | None = None
+    active_until: int | None = None
 
 
 @dataclass
@@ -24,12 +26,28 @@ class Memory:
     turned_on_at: float | None = None
 
 
+def minute_in_window(minute: int, start: int, end: int) -> bool:
+    """True from ``start`` inclusive until ``end`` exclusive, including overnight."""
+    if start == end:
+        return False
+    if start < end:
+        return start <= minute < end
+    return minute >= start or minute < end
+
+
+def schedule_open(rule: Rule, minute: int | None) -> bool:
+    if rule.active_from is None or rule.active_until is None or minute is None:
+        return True
+    return minute_in_window(minute, rule.active_from, rule.active_until)
+
+
 def decide(
     temp: float | None,
     plug_on: bool | None,
     now: float,
     memory: Memory,
     rule: Rule,
+    minute: int | None = None,
 ) -> str:
     """Return ``on``, ``off``, or ``hold``.
 
@@ -46,6 +64,11 @@ def decide(
         and now - memory.turned_on_at >= rule.min_on_seconds
     ):
         memory.turned_on_at = None
+
+    if not schedule_open(rule, minute):
+        if plug_on is True:
+            return "off"
+        return "hold"
 
     if temp is None:
         return "hold"

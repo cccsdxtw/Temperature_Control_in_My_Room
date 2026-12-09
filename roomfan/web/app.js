@@ -110,13 +110,20 @@ function fillSelect(select, holds, selected) {
   }
 }
 
+const hoursEnabled = document.querySelector("#hoursEnabled");
+const activeFrom = document.querySelector("#activeFrom");
+const activeUntil = document.querySelector("#activeUntil");
+
 function chosen() {
+  const limited = hoursEnabled.checked;
   return {
     on_celsius: Number(onRange.value),
     off_celsius: Number(offRange.value),
     on_hold_seconds: Number(onHold.value),
     off_hold_seconds: Number(offHold.value),
     min_on_seconds: Number(minOn.value),
+    active_from: limited ? activeFrom.value : "",
+    active_until: limited ? activeUntil.value : "",
   };
 }
 
@@ -124,7 +131,25 @@ function messageFor(values) {
   if (values.on_celsius <= values.off_celsius) {
     return "打開的溫度要高於關掉的溫度，中間留一點空隙，風扇才不會一直開關。";
   }
+  if ((values.active_from && !values.active_until) || (!values.active_from && values.active_until)) {
+    return "開始和結束時間要一起填。";
+  }
+  if (values.active_from && values.active_from === values.active_until) {
+    return "結束時間要和開始時間不同。";
+  }
   return "";
+}
+
+function summaryText(values) {
+  const lines = [
+    `CPU 到 ${values.on_celsius}°C，並連續 ${duration(values.on_hold_seconds)}，就打開。`,
+    `降到 ${values.off_celsius}°C，並連續 ${duration(values.off_hold_seconds)}，就關掉。`,
+    `一旦打開，至少轉 ${duration(values.min_on_seconds)}。`,
+  ];
+  if (values.active_from && values.active_until) {
+    lines.push(`只在 ${values.active_from} 到 ${values.active_until} 會打開，時間一到就關掉。`);
+  }
+  return lines.join("\n");
 }
 
 function refresh() {
@@ -135,14 +160,15 @@ function refresh() {
   paintRange(offRange);
   const problem = messageFor(values);
   error.textContent = problem;
-  summary.textContent = problem
-    ? ""
-    : `CPU 到 ${values.on_celsius}°C，並連續 ${duration(values.on_hold_seconds)}，就打開。\n降到 ${values.off_celsius}°C，並連續 ${duration(values.off_hold_seconds)}，就關掉。\n一旦打開，至少轉 ${duration(values.min_on_seconds)}。`;
+  summary.textContent = problem ? "" : summaryText(values);
+  activeFrom.disabled = !hoursEnabled.checked;
+  activeUntil.disabled = !hoursEnabled.checked;
   applyBtn.disabled = Boolean(problem);
 }
 
-for (const input of [onRange, offRange, onHold, offHold, minOn]) {
+for (const input of [onRange, offRange, onHold, offHold, minOn, hoursEnabled, activeFrom, activeUntil]) {
   input.addEventListener("input", refresh);
+  input.addEventListener("change", refresh);
 }
 
 function releaseNote(release) {
@@ -296,6 +322,9 @@ async function loadSettings() {
   fillSelect(onHold, holds, data.on_hold_seconds);
   fillSelect(offHold, holds, data.off_hold_seconds);
   fillSelect(minOn, holds, data.min_on_seconds);
+  hoursEnabled.checked = Boolean(data.active_from && data.active_until);
+  if (data.active_from) activeFrom.value = data.active_from;
+  if (data.active_until) activeUntil.value = data.active_until;
   refresh();
   renderVersionStatus(`本機 ${appVersion}`);
 }
