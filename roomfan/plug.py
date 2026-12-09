@@ -10,6 +10,25 @@ import json
 from roomfan.errors import PlugError
 
 
+def encode_on(kind: str, on: bool):
+    if kind == "position":
+        return 100 if on else 0
+    if kind == "motor":
+        return 1 if on else 2
+    return bool(on)
+
+
+def decode_on(kind: str, value) -> bool:
+    if kind == "position":
+        try:
+            return float(value) > 0
+        except (TypeError, ValueError) as exc:
+            raise PlugError(f"無法把門窗位置解讀成開關：{value!r}") from exc
+    if kind == "motor":
+        return value in {1, "1", True}
+    return value_as_bool(value)
+
+
 def value_as_bool(value) -> bool:
     if isinstance(value, bool):
         return value
@@ -80,10 +99,41 @@ def first_working(pairs, make_plug):
     raise PlugError("；".join(errors))
 
 
+class IdlePlug:
+    """No device is set to follow the temperature."""
+
+    def get_on(self) -> bool:
+        return False
+
+    def set_on(self, on: bool) -> None:
+        return None
+
+
+class PlugGroup:
+    """Several devices that follow the same on/off decision."""
+
+    def __init__(self, plugs):
+        self.plugs = list(plugs)
+
+    def get_on(self) -> bool:
+        return self.plugs[0].get_on()
+
+    def set_on(self, on: bool) -> None:
+        errors = []
+        for plug in self.plugs:
+            try:
+                plug.set_on(on)
+            except Exception as exc:
+                errors.append(str(exc))
+        if errors:
+            raise PlugError("；".join(errors))
+
+
 class LanPlug:
-    def __init__(self, ip, token, siid, piid, model="", device=None, timeout=5):
+    def __init__(self, ip, token, siid, piid, model="", device=None, timeout=5, kind="on"):
         self.siid = int(siid)
         self.piid = int(piid)
+        self.kind = kind or "on"
         self._token = token or ""
         if device is None:
             from miio import Device
@@ -102,12 +152,12 @@ class LanPlug:
             "get_properties",
             [{"did": "power", "siid": self.siid, "piid": self.piid}],
         )
-        return value_as_bool(parse_miot(response))
+        return decode_on(self.kind, parse_miot(response))
 
     def set_on(self, on: bool) -> None:
         response = self._send(
             "set_properties",
-            [{"did": "power", "siid": self.siid, "piid": self.piid, "value": bool(on)}],
+            [{"did": "power", "siid": self.siid, "piid": self.piid, "value": encode_on(self.kind, on)}],
         )
         parse_miot(response)
 
@@ -122,11 +172,12 @@ class LanPlug:
 
 
 class CloudPlug:
-    def __init__(self, username, password, locale, did, siid, piid, cloud=None):
+    def __init__(self, username, password, locale, did, siid, piid, cloud=None, kind="on"):
         self.locale = locale
         self.did = str(did)
         self.siid = int(siid)
         self.piid = int(piid)
+        self.kind = kind or "on"
         if cloud is None:
             from micloud import MiCloud
             from micloud.micloudexception import MiCloudAccessDenied
@@ -147,7 +198,7 @@ class CloudPlug:
             "/miotspec/prop/get",
             [{"did": self.did, "siid": self.siid, "piid": self.piid}],
         )
-        return value_as_bool(parse_miot(payload))
+        return decode_on(self.kind, parse_miot(payload))
 
     def set_on(self, on: bool) -> None:
         payload = self._call(
@@ -157,7 +208,7 @@ class CloudPlug:
                     "did": self.did,
                     "siid": self.siid,
                     "piid": self.piid,
-                    "value": bool(on),
+                    "value": encode_on(self.kind, on),
                 }
             ],
         )

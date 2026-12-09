@@ -177,3 +177,67 @@ def test_setup_refuses_to_store_a_password_unless_agreed(tmp_path):
             confirm_fn=lambda prompt: False,
         )
     assert not path.exists()
+
+
+def test_setup_keeps_the_fan_the_light_and_the_curtain(tmp_path):
+    class Home:
+        def get_devices(self, country):
+            if country != "sg":
+                return []
+            return [
+                {
+                    "did": "fan",
+                    "name": "桌旁排風扇",
+                    "model": "cuco.plug.v3",
+                    "localip": "192.168.1.20",
+                    "token": TOKEN,
+                    "mac": "aa",
+                    "isOnline": True,
+                },
+                {
+                    "did": "lamp",
+                    "name": "桌燈",
+                    "model": "yeelink.light.lamp",
+                    "localip": "192.168.1.21",
+                    "token": TOKEN,
+                    "mac": "bb",
+                    "isOnline": True,
+                },
+                {
+                    "did": "curtain",
+                    "name": "窗簾",
+                    "model": "lumi.curtain",
+                    "localip": "192.168.1.22",
+                    "token": TOKEN,
+                    "mac": "cc",
+                    "isOnline": True,
+                },
+            ]
+
+    def lookup(model):
+        if "light" in model:
+            return [(2, 1, "on", "light")]
+        if "curtain" in model:
+            return [(2, 3, "position", "curtain")]
+        return [(2, 1, "on", "fan")]
+
+    def connect(device, pairs, username, password, cloud):
+        return Connection("lan", pairs[0][0], pairs[0][1], False, "")
+
+    path = tmp_path / "config.json"
+    answers = iter(["1 2 3"])
+    run_setup(
+        path,
+        "user",
+        "secret",
+        cloud=Home(),
+        lookup=lookup,
+        connect=connect,
+        input_fn=lambda prompt: next(answers),
+    )
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    assert [item["name"] for item in saved["devices"]] == ["桌旁排風扇", "桌燈", "窗簾"]
+    assert saved["plug"]["role"] == "fan"
+    assert saved["devices"][1]["role"] == "light"
+    assert saved["devices"][2]["kind"] == "position"
+    assert saved["cloud"]["password"] == ""

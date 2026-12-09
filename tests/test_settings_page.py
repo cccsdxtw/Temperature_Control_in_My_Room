@@ -2,7 +2,7 @@ import json
 from urllib.request import Request, urlopen
 
 from roomfan.config import load_config, save_config, settings_from_dict
-from roomfan.settings_page import start_in_background
+from roomfan.settings_page import apply_device, listed_devices, start_in_background
 
 TOKEN = "0123456789abcdef0123456789abcdef"
 
@@ -62,6 +62,59 @@ def test_the_page_saves_temperatures_and_hides_the_token(tmp_path):
         assert loaded.plug.token == TOKEN
         releases = json.loads(urlopen(base + "/api/releases").read().decode("utf-8"))
         assert releases[0]["tag_name"] == "v0.1.1"
+        assert settings["devices"][0]["label"] == "風扇"
+        assert "token" not in settings["devices"][0]
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_a_light_can_stop_following_and_still_be_switched(tmp_path, monkeypatch):
+    path = tmp_path / "config.json"
+    save_config(
+        path,
+        settings_from_dict(
+            {
+                "plug": {
+                    "name": "桌旁排風扇",
+                    "mode": "lan",
+                    "ip": "192.168.1.20",
+                    "token": TOKEN,
+                    "did": "fan",
+                    "role": "fan",
+                },
+                "devices": [
+                    {
+                        "name": "桌旁排風扇",
+                        "mode": "lan",
+                        "ip": "192.168.1.20",
+                        "token": TOKEN,
+                        "did": "fan",
+                        "role": "fan",
+                    },
+                    {
+                        "name": "桌燈",
+                        "mode": "lan",
+                        "ip": "192.168.1.21",
+                        "token": TOKEN,
+                        "did": "lamp",
+                        "role": "light",
+                    },
+                ],
+            }
+        ),
+    )
+    apply_device(path, {"index": 1, "follow": False})
+    loaded = load_config(path)
+    assert loaded.devices[1].follow is False
+    assert loaded.devices[0].follow is True
+    calls = []
+
+    class Stub:
+        def set_on(self, on):
+            calls.append(on)
+
+    monkeypatch.setattr("roomfan.settings_page.build_plug", lambda settings, plug: Stub())
+    apply_device(path, {"index": 1, "on": True})
+    assert calls == [True]
+    assert listed_devices(path)[1]["label"] == "電燈"
