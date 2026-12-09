@@ -71,6 +71,24 @@ def test_a_time_window_is_saved_with_the_plug(tmp_path):
     assert "不同" in validation_message(Thresholds(80, 70, 60, 180, 180, "10:00", "10:00"))
 
 
+def test_several_windows_and_weekdays_round_trip(tmp_path):
+    path = tmp_path / "config.json"
+    save_config(path, _settings())
+    write_thresholds(
+        path,
+        Thresholds(80, 70, 60, 180, 180, "", "", (("08:00", "09:00"), ("18:00", "19:00")), (1, 2, 3, 4, 5)),
+    )
+    loaded = load_config(path)
+    assert loaded.windows == (("08:00", "09:00"), ("18:00", "19:00"))
+    assert loaded.weekdays == (1, 2, 3, 4, 5)
+    assert loaded.active_from == ""
+    assert loaded.plug.token == TOKEN
+    text = describe(read_thresholds(path))
+    assert "平日" in text
+    assert "08:00 到 09:00" in text
+    assert "18:00 到 19:00" in text
+
+
 def test_description_is_the_sentence_a_person_reads():
     text = describe(Thresholds(80, 70, 60, 180, 180))
     assert "80°C" in text

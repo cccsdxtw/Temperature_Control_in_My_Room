@@ -35,6 +35,8 @@ class Settings:
     cloud_password: str
     active_from: str = ""
     active_until: str = ""
+    windows: tuple[tuple[str, str], ...] = ()
+    weekdays: tuple[int, ...] = ()
 
 
 def token_usable(token: str) -> bool:
@@ -93,6 +95,8 @@ def settings_from_dict(raw: dict) -> Settings:
         cloud_password=str(cloud_raw.get("password") or ""),
         active_from=str(raw.get("active_from") or "").strip(),
         active_until=str(raw.get("active_until") or "").strip(),
+        windows=_schedule_windows(raw),
+        weekdays=_schedule_weekdays(raw),
     )
     _validate(settings)
     return settings
@@ -126,6 +130,8 @@ def settings_to_dict(settings: Settings) -> dict:
         },
         "active_from": settings.active_from,
         "active_until": settings.active_until,
+        "windows": [list(pair) for pair in settings.windows],
+        "weekdays": list(settings.weekdays),
     }
 
 
@@ -158,6 +164,22 @@ def build_plug(settings: Settings):
         plug.siid,
         plug.piid,
     )
+
+
+def _schedule_windows(raw: dict):
+    if "windows" not in raw:
+        return ()
+    from roomfan.thresholds import normalize_windows
+
+    return normalize_windows(raw.get("windows"))
+
+
+def _schedule_weekdays(raw: dict):
+    if "weekdays" not in raw:
+        return ()
+    from roomfan.thresholds import normalize_weekdays
+
+    return normalize_weekdays(raw.get("weekdays"))
 
 
 def _number(value, name: str) -> float:
@@ -194,9 +216,12 @@ def _validate(settings: Settings) -> None:
     ):
         if value < 0:
             raise ConfigError(f"{name} 不能是負數")
-    from roomfan.thresholds import clock_message
+    from roomfan.thresholds import clock_message, schedule_message
 
     message = clock_message(settings.active_from, settings.active_until)
+    if message:
+        raise ConfigError(message)
+    message = schedule_message(settings.windows, settings.weekdays)
     if message:
         raise ConfigError(message)
 

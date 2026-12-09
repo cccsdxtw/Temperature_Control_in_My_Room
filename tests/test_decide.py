@@ -59,6 +59,28 @@ def test_the_fan_can_start_inside_the_allowed_hours():
     assert decide(90, False, 60, memory, rule, minute=10 * 60) == "on"
 
 
+def test_two_separate_hours_and_weekdays():
+    rule = Rule(
+        80,
+        70,
+        0,
+        0,
+        0,
+        windows=((8 * 60, 9 * 60), (18 * 60, 19 * 60)),
+        weekdays=(1, 2, 3, 4, 5),
+    )
+    assert decide(90, False, 0, Memory(), rule, minute=8 * 60 + 30, weekday=1) == "on"
+    assert decide(90, False, 0, Memory(), rule, minute=12 * 60, weekday=3) == "hold"
+    assert decide(90, True, 0, Memory(), rule, minute=18 * 60 + 30, weekday=6) == "off"
+    assert decide(90, False, 0, Memory(), rule, minute=18 * 60 + 15, weekday=5) == "on"
+
+
+def test_weekdays_without_hours_block_the_weekend():
+    rule = Rule(80, 70, 0, 0, 0, weekdays=(1, 2, 3, 4, 5))
+    assert decide(90, False, 0, Memory(), rule, minute=15 * 60, weekday=1) == "on"
+    assert decide(90, True, 0, Memory(), rule, minute=15 * 60, weekday=7) == "off"
+
+
 def test_an_overnight_window_covers_late_and_early_hours():
     rule = Rule(80, 70, 0, 0, 0, active_from=22 * 60, active_until=6 * 60)
     assert decide(90, False, 0, Memory(), rule, minute=23 * 60) == "on"

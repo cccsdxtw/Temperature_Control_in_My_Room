@@ -17,6 +17,8 @@ class Rule:
     min_on_seconds: float
     active_from: int | None = None
     active_until: int | None = None
+    windows: tuple[tuple[int, int], ...] = ()
+    weekdays: tuple[int, ...] = ()
 
 
 @dataclass
@@ -35,10 +37,15 @@ def minute_in_window(minute: int, start: int, end: int) -> bool:
     return minute >= start or minute < end
 
 
-def schedule_open(rule: Rule, minute: int | None) -> bool:
-    if rule.active_from is None or rule.active_until is None or minute is None:
+def schedule_open(rule: Rule, minute: int | None, weekday: int | None = None) -> bool:
+    windows = list(rule.windows)
+    if rule.active_from is not None and rule.active_until is not None:
+        windows.append((rule.active_from, rule.active_until))
+    if rule.weekdays and weekday is not None and weekday not in rule.weekdays:
+        return False
+    if not windows or minute is None:
         return True
-    return minute_in_window(minute, rule.active_from, rule.active_until)
+    return any(minute_in_window(minute, start, end) for start, end in windows)
 
 
 def decide(
@@ -48,6 +55,7 @@ def decide(
     memory: Memory,
     rule: Rule,
     minute: int | None = None,
+    weekday: int | None = None,
 ) -> str:
     """Return ``on``, ``off``, or ``hold``.
 
@@ -65,7 +73,7 @@ def decide(
     ):
         memory.turned_on_at = None
 
-    if not schedule_open(rule, minute):
+    if not schedule_open(rule, minute, weekday):
         if plug_on is True:
             return "off"
         return "hold"
