@@ -131,6 +131,8 @@ def run_setup(
                 "off_hold_seconds": _kept(existing, "off_hold_seconds", 180),
                 "min_on_seconds": _kept(existing, "min_on_seconds", 180),
                 "cpu_sensor": existing.get("cpu_sensor", ""),
+                "active_from": existing.get("active_from", ""),
+                "active_until": existing.get("active_until", ""),
                 "plug": {
                     "name": device.name,
                     "mode": connection.mode,

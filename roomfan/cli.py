@@ -13,7 +13,7 @@ from pathlib import Path
 
 from roomfan.config import build_plug, load_config
 from roomfan.decide import Memory
-from roomfan.thresholds import load_rule
+from roomfan.thresholds import format_clock, hours_sentence, load_rule
 from roomfan.errors import RoomFanError, SetupError
 from roomfan.loop import (
     acquire_lock,
@@ -202,11 +202,12 @@ def _run(settings, config_path, stop: threading.Event | None = None) -> int:
                 if fresh != rule:
                     rule = fresh
                     log.info(
-                        "已改成高於 %s°C 持續 %s 秒打開，低於 %s°C 持續 %s 秒關掉。",
+                        "已改成高於 %s°C 持續 %s 秒打開，低於 %s°C 持續 %s 秒關掉。%s",
                         _num(rule.on_celsius),
                         _num(rule.on_hold_seconds),
                         _num(rule.off_celsius),
                         _num(rule.off_hold_seconds),
+                        _hours_log(rule),
                     )
             paused = pause_path.exists()
             result = cycle(reader, plug, memory, rule, started, paused)
@@ -312,6 +313,12 @@ def _action_text(action: str) -> str:
         "paused": "暫停",
         "error": "失敗",
     }.get(action, action)
+
+
+def _hours_log(rule) -> str:
+    if rule.active_from is None or rule.active_until is None:
+        return ""
+    return " " + hours_sentence(format_clock(rule.active_from), format_clock(rule.active_until))
 
 
 def _num(value: float) -> str:

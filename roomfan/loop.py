@@ -3,6 +3,7 @@
 import json
 import os
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 from roomfan.cpu_temp import LhmReader
@@ -29,7 +30,20 @@ def rule_from_settings(settings) -> Rule:
     )
 
 
-def cycle(reader, plug, memory: Memory, rule: Rule, now: float, paused: bool) -> CycleResult:
+def local_minute(moment: datetime | None = None) -> int:
+    moment = datetime.now().astimezone() if moment is None else moment
+    return moment.hour * 60 + moment.minute
+
+
+def cycle(
+    reader,
+    plug,
+    memory: Memory,
+    rule: Rule,
+    now: float,
+    paused: bool,
+    minute: int | None = None,
+) -> CycleResult:
     errors = []
     temp = None
     sensor = ""
@@ -49,7 +63,9 @@ def cycle(reader, plug, memory: Memory, rule: Rule, now: float, paused: bool) ->
     if paused:
         return CycleResult(temp, sensor, plug_on, "paused", "；".join(errors))
 
-    action = decide(temp, plug_on, now, memory, rule)
+    if minute is None:
+        minute = local_minute()
+    action = decide(temp, plug_on, now, memory, rule, minute)
     if action in {"on", "off"}:
         try:
             plug.set_on(action == "on")

@@ -147,12 +147,31 @@ input[type="range"]::-moz-range-thumb {
   gap: 8px;
 }
 
-.holds select {
+.holds select,
+.hours input[type="time"] {
   padding: 6px 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--option-bg);
   color: var(--ink);
+}
+
+.hours {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 12px;
+}
+
+.hours label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hours input:disabled {
+  opacity: 0.45;
 }
 
 .summary {

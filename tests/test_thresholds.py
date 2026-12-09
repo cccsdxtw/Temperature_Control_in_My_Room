@@ -57,6 +57,20 @@ def test_saving_before_setup_remembers_the_choice(tmp_path):
         load_config(path)
 
 
+def test_a_time_window_is_saved_with_the_plug(tmp_path):
+    path = tmp_path / "config.json"
+    save_config(path, _settings())
+    write_thresholds(path, Thresholds(80, 70, 60, 180, 180, "10:00", "18:00"))
+    loaded = load_config(path)
+    assert loaded.active_from == "10:00"
+    assert loaded.active_until == "18:00"
+    assert loaded.plug.token == TOKEN
+    text = describe(read_thresholds(path))
+    assert "10:00 到 18:00" in text
+    assert "一起填" in validation_message(Thresholds(80, 70, 60, 180, 180, "10:00", ""))
+    assert "不同" in validation_message(Thresholds(80, 70, 60, 180, 180, "10:00", "10:00"))
+
+
 def test_description_is_the_sentence_a_person_reads():
     text = describe(Thresholds(80, 70, 60, 180, 180))
     assert "80°C" in text

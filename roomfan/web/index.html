@@ -48,6 +48,17 @@
           <select id="minOn"></select>
         </label>
       </div>
+      <div class="hours">
+        <label>
+          <input id="hoursEnabled" type="checkbox" />
+          只在這段時間打開
+        </label>
+        <label>
+          <input id="activeFrom" type="time" value="10:00" disabled />
+          到
+          <input id="activeUntil" type="time" value="18:00" disabled />
+        </label>
+      </div>
       <p class="summary" id="summary"></p>
       <p class="error" id="error"></p>
     </section>
