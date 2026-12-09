@@ -31,6 +31,7 @@ def test_the_page_saves_temperatures_and_hides_the_token(tmp_path):
         page = urlopen(base + "/").read().decode("utf-8")
         assert "黑夜模式" in page
         assert "製作名單 / 感恩專區" in page
+        assert "蝦默" not in page
         assert "歷史版本" in page
         assert "is-collapsed" in page
         settings = json.loads(urlopen(base + "/api/settings").read().decode("utf-8"))

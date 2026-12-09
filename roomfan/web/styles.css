@@ -228,12 +228,6 @@ html[data-theme="dark"] .error { color: #f0a8a0; }
   background: var(--steps-bg);
 }
 
-.credit-card img.credit-ginseng {
-  object-fit: contain;
-  padding: 2px;
-  background: #fffdf8;
-}
-
 .credit-card .name { margin: 0 0 2px; font-weight: 700; }
 
 .credit-card .role,
