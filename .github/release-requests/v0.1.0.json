@@ -1,0 +1,5 @@
+{
+  "tag": "v0.1.0",
+  "title": "v0.1.0 CPU 過熱時打開米家排風扇",
+  "body": "🚀 v0.1.0 CPU 過熱時打開米家排風扇\n\n================================================================================\n\n✨ 本版重點：\n[新] 依 Windows 的 CPU 溫度，開關米家裡已經有的排風扇插座\n[新] 第一次執行會自己下載並在背景開啟溫度監控\n[新] 預設 80°C 持續 60 秒打開，70°C 持續 180 秒關掉\n[新] setup 會列出米家裝置，選「桌旁排風扇」\n\n💡 解壓後在資料夾執行 py -3 -m venv .venv\n💡 .\\.venv\\Scripts\\python -m pip install -r requirements.txt\n💡 .\\.venv\\Scripts\\python -m roomfan setup\n💡 .\\.venv\\Scripts\\python -m roomfan run\n"
+}

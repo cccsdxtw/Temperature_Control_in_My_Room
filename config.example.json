@@ -1,0 +1,26 @@
+{
+  "lhm_url": "http://127.0.0.1:8085/data.json",
+  "poll_seconds": 15,
+  "on_celsius": 80,
+  "off_celsius": 70,
+  "on_hold_seconds": 60,
+  "off_hold_seconds": 180,
+  "min_on_seconds": 180,
+  "cpu_sensor": "",
+  "plug": {
+    "name": "桌旁排風扇",
+    "mode": "lan",
+    "ip": "",
+    "token": "",
+    "model": "",
+    "did": "",
+    "mac": "",
+    "locale": "sg",
+    "siid": 2,
+    "piid": 1
+  },
+  "cloud": {
+    "username": "",
+    "password": ""
+  }
+}
