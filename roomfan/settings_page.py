@@ -1,6 +1,7 @@
 """Browser page for the temperature settings, matching the other programs."""
 
 import json
+import sys
 import threading
 import urllib.error
 import urllib.request
@@ -18,7 +19,10 @@ from roomfan.thresholds import (
     write_thresholds,
 )
 
-WEB = Path(__file__).resolve().parent / "web"
+def web_dir() -> Path:
+    if getattr(sys, "frozen", False):
+        return Path(getattr(sys, "_MEIPASS")) / "web"
+    return Path(__file__).resolve().parent / "web"
 RELEASES_URL = (
     "https://api.github.com/repos/cccsdxtw/Temperature_Control_in_My_Room/releases?per_page=20"
 )
@@ -96,7 +100,7 @@ def make_handler(config_path: Path, releases=None):
                 self.send_error(404)
                 return
             name, content_type = item
-            body = (WEB / name).read_bytes()
+            body = (web_dir() / name).read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))

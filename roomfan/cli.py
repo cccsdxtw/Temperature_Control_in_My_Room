@@ -3,7 +3,9 @@
 import argparse
 import getpass
 import logging
+import os
 import sys
+import threading
 import time
 from datetime import datetime
 from logging.handlers import RotatingFileHandler
@@ -37,10 +39,14 @@ def main(argv=None) -> int:
         choices=("run", "setup", "check", "once", "pause", "resume", "settings"),
     )
     parser.add_argument("--config", default="config.json")
+    parser.add_argument("--tray", action="store_true", help="掛在右下角圖示欄，不留命令視窗")
+    parser.add_argument("--console", action="store_true", help="在這個視窗裡看溫度")
     parser.add_argument("--name", help="setup 時直接選這個裝置名稱，例如 桌旁排風扇")
     parser.add_argument("--locale", default="sg", help="小米伺服器，台灣用 sg，中國大陸用 cn")
     parser.add_argument("--force", choices=("on", "off"), help="只配合 once：立刻開或關，用來測試插座")
     args = parser.parse_args(argv)
+    if getattr(sys, "frozen", False):
+        os.chdir(Path(sys.executable).resolve().parent)
     if args.force and args.command != "once":
         print("--force 只能和 once 一起用", file=sys.stderr)
         return 2
@@ -66,7 +72,7 @@ def main(argv=None) -> int:
             return _check(settings, args.config)
         if args.command == "once":
             return _once(settings, args.config, args.force)
-        return _run(settings, args.config)
+        return _run_or_tray(settings, args)
     except RoomFanError as exc:
         print(exc, file=sys.stderr)
         return 1
@@ -138,7 +144,22 @@ def _pause(config_path, paused: bool) -> int:
     return 0
 
 
-def _run(settings, config_path) -> int:
+def _run_or_tray(settings, args) -> int:
+    from roomfan.tray_app import run_in_tray, should_use_tray
+
+    interactive = sys.stderr is not None and sys.stderr.isatty()
+    if should_use_tray(
+        tray=args.tray,
+        console=args.console,
+        frozen=bool(getattr(sys, "frozen", False)),
+        windows=sys.platform.startswith("win"),
+        interactive=interactive,
+    ):
+        return run_in_tray(lambda stop: _run(settings, args.config, stop=stop), args.config)
+    return _run(settings, args.config)
+
+
+def _run(settings, config_path, stop: threading.Event | None = None) -> int:
     base = Path(config_path).resolve().parent
     _configure_logging(base / "roomfan.log")
     lock = base / "roomfan.lock"
@@ -232,7 +253,13 @@ def _run(settings, config_path) -> int:
                     _on_off(result.plug_on),
                 )
                 last_heartbeat = started
-            time.sleep(max(1.0, settings.poll_seconds - (time.monotonic() - started)))
+            wait = max(1.0, settings.poll_seconds - (time.monotonic() - started))
+            if stop is not None:
+                if stop.wait(wait):
+                    log.info("已停止，插座維持現在的開關。")
+                    return 0
+            else:
+                time.sleep(wait)
     except KeyboardInterrupt:
         log.info("已停止，插座維持現在的開關。")
         print("已停止，插座維持現在的開關。")

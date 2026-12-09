@@ -1,3 +1,5 @@
 python-miio>=0.5.12,<0.6
 micloud>=0.6,<0.7
 pywebview>=5.0,<6
+pystray>=0.19,<1
+Pillow>=10,<12
