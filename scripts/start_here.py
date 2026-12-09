@@ -102,8 +102,22 @@ def dispatch(root: Path, mode: str) -> int:
             if code == 0:
                 print("設定好了。接下來點兩下「開始」。")
             return code
-    print("開始看 CPU 溫度。這個視窗留著就好。要停的時候，點視窗再按 Ctrl+C。")
-    return subprocess.call([sys.executable, "-m", "roomfan", "run"])
+    spawn_tray(Path(sys.executable))
+    print("已掛在右下角圖示欄。這個視窗可以關。")
+    return 0
+
+
+def tray_process_args(python_exe: Path) -> list[str]:
+    pythonw = python_exe.with_name("pythonw.exe")
+    launcher = pythonw if pythonw.is_file() else python_exe
+    return [str(launcher), "-m", "roomfan", "run", "--tray"]
+
+
+def spawn_tray(python_exe: Path) -> None:
+    kwargs = {"close_fds": True}
+    if sys.platform.startswith("win"):
+        kwargs["creationflags"] = 0x00000008 | 0x00000200
+    subprocess.Popen(tray_process_args(python_exe), **kwargs)
 
 
 def _scheduled_task(root: Path, remove: bool) -> int:

@@ -28,3 +28,33 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/publish-releases.py
+
+  windows-exe:
+    needs: publish
+    if: github.repository == 'cccsdxtw/Temperature_Control_in_My_Room'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pack the tray program
+        run: |
+          python -m pip install -r requirements.txt pyinstaller
+          pyinstaller --noconfirm packaging/roomfan.spec
+      - name: Upload when this commit is the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $match = Select-String -Path roomfan/__init__.py -Pattern '__version__ = "([^"]+)"'
+          $tag = "v$($match.Matches[0].Groups[1].Value)"
+          $tagged = (git rev-parse "$tag^{commit}").Trim()
+          if ($tagged -ne "${{ github.sha }}") {
+            Write-Host "skip upload, $tag is $tagged"
+            exit 0
+          }
+          gh release upload $tag "dist/排風扇.exe" --clobber

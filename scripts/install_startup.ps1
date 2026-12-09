@@ -17,7 +17,7 @@ if (-not (Test-Path $PythonW)) {
     throw "找不到 $PythonW 。請先點兩下「開始」，讓它準備好之後再試一次。"
 }
 
-$Action = New-ScheduledTaskAction -Execute $PythonW -Argument "-m roomfan run" -WorkingDirectory $Root
+$Action = New-ScheduledTaskAction -Execute $PythonW -Argument "-m roomfan run --tray" -WorkingDirectory $Root
 $Trigger = New-ScheduledTaskTrigger -AtLogOn
 $Trigger.Delay = "PT45S"
 $Principal = New-ScheduledTaskPrincipal -UserId $env:USERNAME -LogonType Interactive -RunLevel Highest

@@ -106,9 +106,11 @@ def _relaunch_windows(argv: list[str]) -> None:
     import ctypes
     import subprocess
 
-    params = subprocess.list2cmdline(["-m", "roomfan", *argv])
+    frozen = bool(getattr(sys, "frozen", False))
+    params = subprocess.list2cmdline(argv if frozen else ["-m", "roomfan", *argv])
+    show = 0 if frozen or "--tray" in argv else 1
     print("程式現在要自己開啟溫度監控。Windows 會問一次是否允許，按「是」之後就不用再操作。")
-    result = ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, params, os.getcwd(), 1)
+    result = ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, params, os.getcwd(), show)
     if result <= 32:
         raise TempError("沒有允許的話，程式沒辦法讀 CPU 溫度。請再執行一次，並在詢問視窗按「是」。")
 
