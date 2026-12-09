@@ -2,6 +2,7 @@ name: 建立 GitHub Release
 
 on:
   push:
+    branches: [main]
     paths:
       - ".github/release-requests/*.json"
       - ".github/scripts/publish-releases.py"

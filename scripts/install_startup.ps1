@@ -14,7 +14,7 @@ if ($Remove) {
 
 $PythonW = Join-Path $Root ".venv\Scripts\pythonw.exe"
 if (-not (Test-Path $PythonW)) {
-    throw "找不到 $PythonW 。請先在專案資料夾執行 py -3 -m venv .venv ，再安裝 requirements.txt。"
+    throw "找不到 $PythonW 。請先點兩下「開始」，讓它準備好之後再試一次。"
 }
 
 $Action = New-ScheduledTaskAction -Execute $PythonW -Argument "-m roomfan run" -WorkingDirectory $Root

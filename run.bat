@@ -1,8 +1,4 @@
 @echo off
-cd /d "%~dp0"
-if not exist ".venv\Scripts\python.exe" (
-  echo 請先依 README 建立 .venv 並安裝套件。
-  exit /b 1
-)
-".venv\Scripts\python.exe" -m roomfan run
+call "%~dp0scripts\launch.bat" %*
 if errorlevel 1 pause
+exit /b %ERRORLEVEL%
