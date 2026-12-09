@@ -44,7 +44,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name="排風扇",
+    name="RoomFan",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

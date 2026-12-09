@@ -42,8 +42,8 @@ def test_pause_file_toggles(tmp_path):
 
 
 def test_settings_open_in_the_same_program():
-    assert settings_command(r"C:\fan\排風扇.exe", r"C:\fan\config.json", frozen=True) == [
-        r"C:\fan\排風扇.exe",
+    assert settings_command(r"C:\fan\RoomFan.exe", r"C:\fan\config.json", frozen=True) == [
+        r"C:\fan\RoomFan.exe",
         "settings",
         "--config",
         r"C:\fan\config.json",

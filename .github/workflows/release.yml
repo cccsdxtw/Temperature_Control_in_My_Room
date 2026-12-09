@@ -57,4 +57,4 @@ jobs:
             Write-Host "skip upload, $tag is $tagged"
             exit 0
           }
-          gh release upload $tag "dist/排風扇.exe" --clobber
+          gh release upload $tag dist/RoomFan.exe --clobber
