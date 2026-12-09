@@ -20,7 +20,7 @@ def main(argv=None) -> int:
     if not _same_executable(sys.executable, py):
         _replace_with(py, Path(__file__).resolve(), args)
     code = dispatch(root, mode)
-    if code == 0 and mode in {"startup", "remove-startup", "pause", "resume", "setup"}:
+    if code == 0 and mode in {"startup", "remove-startup", "pause", "resume", "setup", "settings"}:
         _wait("可以關閉這個視窗。")
     return code
 
@@ -36,6 +36,8 @@ def _mode(args: list[str]) -> str:
         return "resume"
     if "--setup" in args:
         return "setup"
+    if "--settings" in args:
+        return "settings"
     return "run"
 
 
@@ -91,6 +93,8 @@ def dispatch(root: Path, mode: str) -> int:
         if code == 0:
             print("已恢復。")
         return code
+    if mode == "settings":
+        return subprocess.call([sys.executable, "-m", "roomfan", "settings"])
     if mode == "setup" or not (root / "config.json").is_file():
         print("先選擇排風扇。接下來會問小米帳號和密碼。")
         code = subprocess.call([sys.executable, "-m", "roomfan", "setup"])

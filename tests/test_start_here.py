@@ -19,6 +19,7 @@ def test_shortcut_flags():
     assert _mode(["--pause"]) == "pause"
     assert _mode(["--resume"]) == "resume"
     assert _mode(["--setup"]) == "setup"
+    assert _mode(["--settings"]) == "settings"
 
 
 def test_windows_venv_python_is_the_one_a_bat_file_can_start():
