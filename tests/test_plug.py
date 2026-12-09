@@ -85,3 +85,14 @@ def test_cloud_plug_retries_once_after_an_empty_response():
     assert url.endswith("/miotspec/prop/set")
     assert body["params"][0]["value"] is False
     assert body["params"][0]["did"] == "123"
+
+
+def test_curtain_position_is_open_at_100_and_closed_at_0():
+    device = FakeDevice()
+    plug = LanPlug("127.0.0.1", "ab" * 16, 2, 1, device=device, kind="position")
+    plug.set_on(True)
+    assert device.on == 100
+    assert plug.get_on() is True
+    plug.set_on(False)
+    assert device.on == 0
+    assert plug.get_on() is False

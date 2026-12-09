@@ -18,6 +18,9 @@ class PlugConfig:
     locale: str
     siid: int
     piid: int
+    kind: str = "on"
+    role: str = "switch"
+    follow: bool = True
 
 
 @dataclass(frozen=True)
@@ -37,6 +40,7 @@ class Settings:
     active_until: str = ""
     windows: tuple[tuple[str, str], ...] = ()
     weekdays: tuple[int, ...] = ()
+    devices: tuple[PlugConfig, ...] = ()
 
 
 def token_usable(token: str) -> bool:
@@ -69,18 +73,11 @@ def settings_from_dict(raw: dict) -> Settings:
     if mode not in {"lan", "cloud"}:
         raise ConfigError("plug.mode 只能是 lan 或 cloud")
 
-    plug = PlugConfig(
-        name=str(plug_raw.get("name") or "插座"),
-        mode=mode,
-        ip=str(plug_raw.get("ip") or "").strip(),
-        token=str(plug_raw.get("token") or "").strip().lower(),
-        model=str(plug_raw.get("model") or "").strip(),
-        did=str(plug_raw.get("did") or "").strip(),
-        mac=str(plug_raw.get("mac") or "").strip(),
-        locale=str(plug_raw.get("locale") or "sg").strip().lower(),
-        siid=_integer(plug_raw.get("siid", 2), "plug.siid"),
-        piid=_integer(plug_raw.get("piid", 1), "plug.piid"),
-    )
+    plug = _plug_config(plug_raw, "plug")
+    device_raw = raw.get("devices")
+    devices = ()
+    if isinstance(device_raw, list):
+        devices = tuple(_plug_config(item, f"devices[{index}]") for index, item in enumerate(device_raw) if isinstance(item, dict))
     settings = Settings(
         lhm_url=str(raw.get("lhm_url") or "http://127.0.0.1:8085/data.json").strip(),
         poll_seconds=_number(raw.get("poll_seconds", 15), "poll_seconds"),
@@ -97,6 +94,7 @@ def settings_from_dict(raw: dict) -> Settings:
         active_until=str(raw.get("active_until") or "").strip(),
         windows=_schedule_windows(raw),
         weekdays=_schedule_weekdays(raw),
+        devices=devices,
     )
     _validate(settings)
     return settings
@@ -123,7 +121,11 @@ def settings_to_dict(settings: Settings) -> dict:
             "locale": settings.plug.locale,
             "siid": settings.plug.siid,
             "piid": settings.plug.piid,
+            "kind": settings.plug.kind,
+            "role": settings.plug.role,
+            "follow": settings.plug.follow,
         },
+        "devices": [_plug_dict(item) for item in settings.devices],
         "cloud": {
             "username": settings.cloud_username,
             "password": settings.cloud_password,
@@ -150,12 +152,39 @@ def save_config(path: str | Path, settings: Settings) -> None:
         pass
 
 
-def build_plug(settings: Settings):
+def followers(settings: Settings) -> tuple[PlugConfig, ...]:
+    chosen = tuple(item for item in settings.devices if item.follow)
+    if chosen:
+        return chosen
+    if settings.devices:
+        return ()
+    return (settings.plug,)
+
+
+def build_plug(settings: Settings, plug: PlugConfig | None = None):
+    from roomfan.plug import IdlePlug, PlugGroup
+
+    targets = (plug,) if plug is not None else followers(settings)
+    plugs = [_one_plug(settings, item) for item in targets]
+    if not plugs:
+        return IdlePlug()
+    if len(plugs) == 1:
+        return plugs[0]
+    return PlugGroup(plugs)
+
+
+def _one_plug(settings: Settings, plug: PlugConfig):
     from roomfan.plug import CloudPlug, LanPlug
 
-    plug = settings.plug
     if plug.mode == "lan":
-        return LanPlug(plug.ip, plug.token, plug.siid, plug.piid, model=plug.model)
+        return LanPlug(
+            plug.ip,
+            plug.token,
+            plug.siid,
+            plug.piid,
+            model=plug.model,
+            kind=plug.kind,
+        )
     return CloudPlug(
         settings.cloud_username,
         settings.cloud_password,
@@ -163,7 +192,66 @@ def build_plug(settings: Settings):
         plug.did,
         plug.siid,
         plug.piid,
+        kind=plug.kind,
     )
+
+
+def _plug_config(plug_raw: dict, label: str) -> PlugConfig:
+    if not isinstance(plug_raw, dict):
+        raise ConfigError(f"{label} 必須是物件")
+    mode = str(plug_raw.get("mode") or "lan").lower()
+    if mode not in {"lan", "cloud"}:
+        raise ConfigError(f"{label}.mode 只能是 lan 或 cloud")
+    follow = plug_raw.get("follow", True)
+    return PlugConfig(
+        name=str(plug_raw.get("name") or "裝置"),
+        mode=mode,
+        ip=str(plug_raw.get("ip") or "").strip(),
+        token=str(plug_raw.get("token") or "").strip().lower(),
+        model=str(plug_raw.get("model") or "").strip(),
+        did=str(plug_raw.get("did") or "").strip(),
+        mac=str(plug_raw.get("mac") or "").strip(),
+        locale=str(plug_raw.get("locale") or "sg").strip().lower(),
+        siid=_integer(plug_raw.get("siid", 2), f"{label}.siid"),
+        piid=_integer(plug_raw.get("piid", 1), f"{label}.piid"),
+        kind=str(plug_raw.get("kind") or "on"),
+        role=str(plug_raw.get("role") or "switch"),
+        follow=follow is not False and follow not in {0, "0", "false", "False"},
+    )
+
+
+def _plug_dict(plug: PlugConfig) -> dict:
+    return {
+        "name": plug.name,
+        "mode": plug.mode,
+        "ip": plug.ip,
+        "token": plug.token,
+        "model": plug.model,
+        "did": plug.did,
+        "mac": plug.mac,
+        "locale": plug.locale,
+        "siid": plug.siid,
+        "piid": plug.piid,
+        "kind": plug.kind,
+        "role": plug.role,
+        "follow": plug.follow,
+    }
+
+
+def display_role(name: str, role: str) -> str:
+    if role and role != "switch":
+        return role
+    if "燈" in name:
+        return "light"
+    if any(word in name for word in ("窗", "簾")):
+        return "curtain"
+    if "排風" in name or "風扇" in name:
+        return "fan"
+    return role or "switch"
+
+
+def role_label(role: str) -> str:
+    return {"light": "電燈", "curtain": "門窗", "fan": "風扇", "switch": "插座"}.get(role, "其他")
 
 
 def _schedule_windows(raw: dict):
@@ -225,7 +313,11 @@ def _validate(settings: Settings) -> None:
     if message:
         raise ConfigError(message)
 
-    plug = settings.plug
+    for plug in (settings.plug, *settings.devices):
+        _validate_plug(settings, plug)
+
+
+def _validate_plug(settings: Settings, plug: PlugConfig) -> None:
     if plug.mode == "lan":
         if not plug.ip:
             raise ConfigError("區域網路模式需要插座的 IP。請執行 python -m roomfan setup")

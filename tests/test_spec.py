@@ -1,6 +1,6 @@
 import json
 
-from roomfan.spec import lookup_switch, newest_device_urn, switch_properties
+from roomfan.spec import control_points, lookup_switch, newest_device_urn, switch_properties
 
 
 def test_newest_urn_wins():
@@ -44,6 +44,37 @@ def test_switch_properties_skip_read_only_copies():
         ]
     }
     assert switch_properties(spec) == [(2, 1), (4, 1)]
+
+
+def test_lights_and_curtains_are_controls_too():
+    spec = {
+        "services": [
+            {
+                "iid": 2,
+                "type": "urn:miot-spec-v2:service:light:00007802:demo:1",
+                "properties": [
+                    {
+                        "iid": 1,
+                        "type": "urn:miot-spec-v2:property:on:00000006:demo:1",
+                        "access": ["read", "write"],
+                    }
+                ],
+            },
+            {
+                "iid": 3,
+                "type": "urn:miot-spec-v2:service:curtain:00007816:demo:1",
+                "properties": [
+                    {
+                        "iid": 2,
+                        "type": "urn:miot-spec-v2:property:target-position:00000006:demo:1",
+                        "access": ["read", "write"],
+                    }
+                ],
+            },
+        ]
+    }
+    assert control_points(spec) == [(2, 1, "on", "light"), (3, 2, "position", "curtain")]
+    assert switch_properties(spec) == []
 
 
 def test_lookup_switch_follows_the_page_then_the_instance():

@@ -18,6 +18,7 @@ const autoUpdateCheck = document.querySelector("#autoUpdateCheck");
 const checkUpdateBtn = document.querySelector("#checkUpdateBtn");
 const versionStatus = document.querySelector("#versionStatus");
 const applyBtn = document.querySelector("#applyBtn");
+const deviceList = document.querySelector("#deviceList");
 
 let appVersion = "v0.1.1";
 let historyItems = [];
@@ -401,7 +402,51 @@ async function loadSettings() {
     addWindowRow(pair[0], pair[1]);
   }
   refresh();
+  renderDevices(data.devices || []);
   renderVersionStatus(`本機 ${appVersion}`);
+}
+
+function renderDevices(devices) {
+  deviceList.replaceChildren();
+  for (const device of devices) {
+    const row = document.createElement("li");
+    row.className = "device-row";
+    const name = document.createElement("span");
+    name.className = "device-name";
+    name.textContent = `${device.name} · ${device.label || "裝置"}`;
+    const follow = document.createElement("label");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = device.follow !== false;
+    box.addEventListener("change", () => sendDevice({ index: device.index, follow: box.checked }));
+    follow.append(box, document.createTextNode("跟溫度一起開"));
+    const actions = document.createElement("span");
+    actions.className = "device-actions";
+    for (const [on, label] of [[true, "打開"], [false, "關掉"]]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = label;
+      button.addEventListener("click", () => sendDevice({ index: device.index, on }));
+      actions.append(button);
+    }
+    row.append(name, follow, actions);
+    deviceList.append(row);
+  }
+}
+
+async function sendDevice(body) {
+  error.textContent = "";
+  try {
+    const response = await fetch("/api/device", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "裝置沒有動");
+  } catch (e) {
+    error.textContent = e.message || "裝置沒有動";
+  }
 }
 
 applyBtn.addEventListener("click", async () => {

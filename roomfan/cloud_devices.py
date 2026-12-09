@@ -1,5 +1,6 @@
 """List the plugs on a Xiaomi account."""
 
+import re
 from dataclasses import dataclass
 
 from roomfan.config import token_usable
@@ -98,6 +99,34 @@ def rank(device: CloudDevice) -> tuple:
         group = 2
     offline = 1 if device.online is False else 0
     return (group, offline, name)
+
+
+def choose_devices(devices: list[CloudDevice], name: str | None, input_fn) -> list[CloudDevice]:
+    ordered = sorted(devices, key=lambda item: (rank(item), item.name))
+    if not ordered:
+        raise SetupError("這個帳號在這個區域沒有裝置。")
+    if name:
+        names = [item.strip() for item in re.split(r"[,，]", name) if item.strip()]
+        return [choose_device(ordered, item, input_fn) for item in names]
+    print("帳號裡的裝置：")
+    for index, device in enumerate(ordered, start=1):
+        print(f"  {index}. {device.name}（{device.model or '未知型號'}）")
+    raw = input_fn("輸入編號，空白或逗號分開。電燈、門窗、插座可以一起選：")
+    return [ordered[index - 1] for index in parse_indexes(raw, len(ordered))]
+
+
+def parse_indexes(raw: str, count: int) -> list[int]:
+    parts = [part for part in re.split(r"[\s,，、]+", str(raw).strip()) if part]
+    if not parts:
+        raise SetupError("請輸入編號")
+    indexes = []
+    for part in parts:
+        if not part.isdigit() or not 1 <= int(part) <= count:
+            raise SetupError(f"沒有編號 {part}")
+        number = int(part)
+        if number not in indexes:
+            indexes.append(number)
+    return indexes
 
 
 def choose_device(devices: list[CloudDevice], name: str | None, input_fn) -> CloudDevice:

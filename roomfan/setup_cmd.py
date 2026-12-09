@@ -4,11 +4,11 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from roomfan.cloud_devices import choose_device, list_devices, locale_order
+from roomfan.cloud_devices import choose_devices, list_devices, locale_order
 from roomfan.config import save_config, settings_from_dict, token_usable
 from roomfan.errors import ConfigError, SetupError
 from roomfan.plug import CloudPlug, LanPlug, candidate_pairs, first_working
-from roomfan.spec import lookup_switch
+from roomfan.spec import lookup_controls
 
 
 @dataclass(frozen=True)
@@ -94,31 +94,38 @@ def run_setup(
         cloud = login(username, password)
     print("正在讀取帳號裡的裝置。台灣的米家通常在 sg，中國大陸在 cn。")
     devices = list_devices(cloud, locale_order(locale))
-    device = choose_device(devices, name, input_fn)
-    print(f"使用「{device.name}」（{device.model or '未知型號'}）。")
+    selected = choose_devices(devices, name, input_fn)
+    print("使用 " + "、".join(f"「{item.name}」" for item in selected) + "。")
 
-    spec_pairs = (lookup or lookup_switch)(device.model)
-    pairs = candidate_pairs(spec_pairs)
-    if len(spec_pairs) > 1:
-        listed = "、".join(f"siid {siid}/piid {piid}" for siid, piid in spec_pairs)
-        print(f"這個裝置有多個開關（{listed}），會用第一個讀得到狀態的。")
+    connect_one = connect or connect_device
+    saved = []
+    for device in selected:
+        points = _normalize_points((lookup or lookup_controls)(device.model))
+        spec_pairs = [(siid, piid) for siid, piid, _kind, _role in points]
+        pairs = candidate_pairs(spec_pairs)
+        connection = connect_one(device, pairs, username, password, cloud)
+        kind, role = _kind_for(points, connection.siid, connection.piid)
+        state_text = "開" if connection.state else "關"
+        print(f"已讀到「{device.name}」，目前是{state_text}。")
+        saved.append((device, connection, kind, role))
 
-    connection = (connect or connect_device)(device, pairs, username, password, cloud)
-    state_text = "開" if connection.state else "關"
-    if connection.mode == "cloud":
-        print(f"區域網路沒有連上（{connection.lan_error}）。")
-        print("雲端可以讀到這顆插座。雲端模式會把小米帳號和密碼寫進這台電腦的 config.json。")
+    needs_cloud = any(item.mode == "cloud" for _device, item, _kind, _role in saved)
+    if needs_cloud:
+        print("其中有裝置區域網路沒有連上。雲端模式會把小米帳號和密碼寫進這台電腦的 config.json。")
         agreed = (confirm_fn or _confirm)("要改用雲端模式並儲存密碼嗎？輸入 y 表示同意：")
         if not agreed:
             raise SetupError(
-                "已取消，沒有寫入設定。請到米家打開這顆插座的「區域網路通訊」後再執行 setup。"
+                "已取消，沒有寫入設定。請到米家打開裝置的「區域網路通訊」後再執行 setup。"
             )
         saved_user, saved_password = username, password
-        print(f"已用雲端讀到「{device.name}」，目前是{state_text}。")
     else:
         saved_user, saved_password = "", ""
-        print(f"已用區域網路讀到「{device.name}」，目前是{state_text}。密碼不會寫進設定檔。")
+        print("密碼不會寫進設定檔。")
 
+    device_rows = [
+        _device_row(device, connection, kind, role) for device, connection, kind, role in saved
+    ]
+    primary = _primary_row(device_rows)
     existing = _read_existing(config_path)
     try:
         settings = settings_from_dict(
@@ -135,18 +142,8 @@ def run_setup(
                 "active_until": existing.get("active_until", ""),
                 "windows": existing.get("windows", []),
                 "weekdays": existing.get("weekdays", []),
-                "plug": {
-                    "name": device.name,
-                    "mode": connection.mode,
-                    "ip": device.ip,
-                    "token": device.token,
-                    "model": device.model,
-                    "did": device.did,
-                    "mac": device.mac,
-                    "locale": device.locale,
-                    "siid": connection.siid,
-                    "piid": connection.piid,
-                },
+                "plug": primary,
+                "devices": device_rows,
                 "cloud": {"username": saved_user, "password": saved_password},
             }
         )
@@ -159,7 +156,49 @@ def run_setup(
     print("  python -m roomfan once --force on")
     print("  python -m roomfan once --force off")
     print("  python -m roomfan run")
-    return connection
+    return saved[0][1]
+
+
+def _normalize_points(points) -> list[tuple]:
+    rows = []
+    for item in points or []:
+        if len(item) >= 4:
+            rows.append((int(item[0]), int(item[1]), str(item[2]), str(item[3])))
+        else:
+            rows.append((int(item[0]), int(item[1]), "on", "switch"))
+    return rows
+
+
+def _kind_for(points, siid, piid) -> tuple[str, str]:
+    for point_siid, point_piid, kind, role in points:
+        if point_siid == int(siid) and point_piid == int(piid):
+            return kind, role
+    return "on", "switch"
+
+
+def _device_row(device, connection, kind, role) -> dict:
+    return {
+        "name": device.name,
+        "mode": connection.mode,
+        "ip": device.ip,
+        "token": device.token,
+        "model": device.model,
+        "did": device.did,
+        "mac": device.mac,
+        "locale": device.locale,
+        "siid": connection.siid,
+        "piid": connection.piid,
+        "kind": kind or "on",
+        "role": role or "switch",
+        "follow": True,
+    }
+
+
+def _primary_row(rows: list[dict]) -> dict:
+    for row in rows:
+        if row.get("role") == "fan" or "排風" in str(row.get("name")) or "風扇" in str(row.get("name")):
+            return row
+    return rows[0]
 
 
 def _confirm(prompt: str) -> bool:

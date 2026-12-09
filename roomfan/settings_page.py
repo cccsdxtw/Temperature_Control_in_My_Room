@@ -9,8 +9,11 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from dataclasses import replace
+
 from roomfan import __version__
-from roomfan.errors import ConfigError
+from roomfan.config import build_plug, display_role, load_config, role_label, save_config
+from roomfan.errors import ConfigError, PlugError
 from roomfan.thresholds import (
     Thresholds,
     duration_choices,
@@ -50,6 +53,7 @@ def settings_document(path: str | Path) -> dict:
         "windows": [list(pair) for pair in sentence_windows(values)],
         "weekdays": list(values.weekdays),
         "holds": [{"seconds": seconds, "label": label} for seconds, label in duration_choices()],
+        "devices": listed_devices(path),
     }
 
 
@@ -68,6 +72,60 @@ def save_settings_document(path: str | Path, raw: dict) -> None:
             weekdays=tuple(int(day) for day in raw.get("weekdays") or ()),
         ),
     )
+
+
+def listed_devices(path: str | Path) -> list[dict]:
+    file = Path(path)
+    try:
+        raw = json.loads(file.read_text(encoding="utf-8-sig"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    if not isinstance(raw, dict):
+        return []
+    items = raw.get("devices")
+    if not isinstance(items, list) or not items:
+        plug = raw.get("plug")
+        items = [plug] if isinstance(plug, dict) else []
+    rows = []
+    for index, item in enumerate(items):
+        if not isinstance(item, dict):
+            continue
+        role = display_role(str(item.get("name") or ""), str(item.get("role") or "switch"))
+        rows.append(
+            {
+                "index": index,
+                "name": str(item.get("name") or "裝置"),
+                "role": role,
+                "label": role_label(role),
+                "follow": item.get("follow", True) is not False,
+            }
+        )
+    return rows
+
+
+def apply_device(path: str | Path, raw: dict) -> None:
+    settings = load_config(path)
+    devices = list(settings.devices) if settings.devices else [settings.plug]
+    try:
+        index = int(raw["index"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ConfigError("沒有這個裝置") from exc
+    if index < 0 or index >= len(devices):
+        raise ConfigError("沒有這個裝置")
+    item = devices[index]
+    if "follow" in raw:
+        item = replace(item, follow=bool(raw["follow"]))
+        devices[index] = item
+        plug = settings.plug
+        if plug.did == item.did and plug.name == item.name:
+            plug = item
+        settings = replace(settings, devices=tuple(devices), plug=plug)
+        save_config(path, settings)
+    if "on" in raw:
+        try:
+            build_plug(load_config(path), item).set_on(bool(raw["on"]))
+        except PlugError as exc:
+            raise ConfigError(str(exc)) from exc
 
 
 def fetch_releases(opener=None) -> list:
@@ -117,15 +175,19 @@ def make_handler(config_path: Path, releases=None):
             self.wfile.write(body)
 
         def do_POST(self):
-            if self.path.split("?", 1)[0] != "/api/settings":
+            path = self.path.split("?", 1)[0]
+            if path not in {"/api/settings", "/api/device"}:
                 self.send_error(404)
                 return
             length = int(self.headers.get("Content-Length") or 0)
             try:
                 raw = json.loads(self.rfile.read(length).decode("utf-8"))
-                save_settings_document(config_path, raw)
+                if path == "/api/device":
+                    apply_device(config_path, raw)
+                else:
+                    save_settings_document(config_path, raw)
             except (json.JSONDecodeError, KeyError, TypeError, ValueError):
-                self._json(400, {"error": "溫度沒有填好"})
+                self._json(400, {"error": "沒有填好"})
                 return
             except ConfigError as exc:
                 self._json(400, {"error": str(exc)})

@@ -183,6 +183,66 @@ input[type="range"]::-moz-range-thumb {
 
 .schedule[hidden] { display: none; }
 
+.devices {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.devices h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+.devices .hint {
+  margin: 0 0 8px;
+}
+
+#deviceList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.device-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--option-bg);
+}
+
+.device-name {
+  font-weight: 600;
+  min-width: 10em;
+}
+
+.device-row label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.device-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.device-actions button {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+
 .day-shortcuts,
 .weekdays,
 .window-row {
